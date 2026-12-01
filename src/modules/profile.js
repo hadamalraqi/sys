@@ -12,12 +12,12 @@ const path = require('path');
 module.exports = function initProfile(D) {
   const {
     DATA_DIR, log, client, createCanvas, loadImage, EPHEMERAL, CS, LVC, LVF, LVSC,
-    lvBg, lvFit, lvNum, lvInfo, lvUser, lvAll, lvAvatar, fetchBuf, enqueue, marryOf,
+    lvBg, lvFit, lvNum, lvInfo, lvUser, lvAll, lvAvatar, fetchBuf, enqueue, marryOf, ach,
     ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, ModalBuilder, TextInputBuilder, TextInputStyle, AttachmentBuilder,
   } = D;
   const DIR = path.join(DATA_DIR, 'profile');
   fs.mkdirSync(DIR, { recursive: true });
-  const W = 700, H = 1000;
+  const W = 700, H = 1130;
   const SIZE = { a: [512, 512], b: [1200, 470] };      // مقاس الصورة المحفوظة: a = صورة البروفايل • b = البنر
   const WHAT = { av: 'صورة البروفايل', bn: 'البنر', img: 'صورة الخلفية' };
   const { PRESETS, TARGETS } = CS;
@@ -105,7 +105,7 @@ module.exports = function initProfile(D) {
     lvBg(x, W, H, th);
 
     // الإطار العام
-    x.beginPath(); x.roundRect(17, 17, 666, 966, 30); x.fillStyle = th ? 'rgba(18,12,8,.58)' : '#221a16'; x.fill();
+    x.beginPath(); x.roundRect(17, 17, 666, H - 34, 30); x.fillStyle = th ? 'rgba(18,12,8,.58)' : '#221a16'; x.fill();
     x.strokeStyle = th ? CS.rgba(th.line, 0.7) : '#42332b'; x.lineWidth = 2; x.stroke();
 
     // البنر (مقصوص بزوايا الإطار العلوية)
@@ -181,10 +181,29 @@ module.exports = function initProfile(D) {
       x.fillText(`باقي ${lvNum(inf.need - inf.cur)} XP للمستوى التالي`, 636, py + 117);
     });
 
+    // النقاط العالمية + الإنجازات (مشتركة لكل السيرفرات)
+    if (ach) {
+      const inf = ach.info(uid), py = 948, gold = '#e8c47a';
+      box(py, 132);
+      x.beginPath(); x.roundRect(64, py + 20, 128, 36, 18); x.fillStyle = gold; x.fill();
+      x.fillStyle = LVC.dark; x.textAlign = 'center'; x.direction = 'rtl'; x.font = `800 19px ${LVF.ar}`; x.fillText('النقاط العالمية', 128, py + 39);
+      x.textAlign = 'right'; x.direction = 'rtl'; x.fillStyle = LVC.gray; x.font = `700 15px ${LVF.arM}`;
+      x.fillText('النقاط', 636, py + 24); x.fillText('الترتيب العالمي', 520, py + 24); x.fillText('الإنجازات', 360, py + 24);
+      x.direction = 'ltr'; x.font = `700 34px ${LVF.num}`; x.fillStyle = th ? th.num : gold;
+      x.fillText(lvNum(inf.coins), 636, py + 54);
+      x.fillStyle = th ? th.num : LVC.white; x.fillText(inf.rank ? '#' + lvNum(inf.rank) : '—', 520, py + 54);
+      x.fillText(`${inf.done}/${inf.total}`, 360, py + 54);
+      const by = py + 82;
+      x.beginPath(); x.roundRect(64, by, 572, 16, 8); x.fillStyle = th ? 'rgba(255,255,255,.14)' : LVC.track; x.fill();
+      x.beginPath(); x.roundRect(64, by, Math.max(16, Math.round(572 * Math.min(1, inf.done / inf.total))), 16, 8); x.fillStyle = gold; x.fill();
+      x.direction = 'rtl'; x.fillStyle = LVC.dim; x.font = `700 15px ${LVF.arM}`; x.textAlign = 'right';
+      x.fillText(inf.ready ? `عندك ${inf.ready} مكافأة جاهزة — اكتب !achievements لاستلامها` : 'اكتب !achievements لعرض إنجازاتك واستلام مكافآتك', 636, py + 117);
+    }
+
     // الفوتر: تاريخ الدخول
     if (member.joinedTimestamp) {
       x.textAlign = 'center'; x.direction = 'rtl'; x.fillStyle = LVC.dim; x.font = `700 15px ${LVF.arM}`;
-      x.fillText(`دخل السيرفر ${new Date(member.joinedTimestamp).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}`, cx, 962);
+      x.fillText(`دخل السيرفر ${new Date(member.joinedTimestamp).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}`, cx, H - 38);
     }
     const photo = th?.bg.type === 'img' || !!bn;
     return photo ? cv.encode('jpeg', 90) : cv.encode('png');   // وجود صورة = JPEG (أخف بكثير)

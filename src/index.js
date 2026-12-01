@@ -1101,6 +1101,7 @@ client.on(Events.InteractionCreate, async (i) => {
   try {
     if (i.customId?.startsWith('cs:')) return void (await CS.handle(i)); // تخصيص البطاقات (cardstyle.js)
     if (i.customId?.startsWith('pf:')) return void (await PF.handle(i)); // تخصيص البروفايل (profile.js)
+    if (i.customId?.startsWith('ach:')) return void (await ACH.handle(i)); // لوحة الإنجازات (achievements.js)
     /* تبديل التوب صوتي/كتابي */
     if (i.isButton?.() && i.customId?.startsWith('lvtop:')) {
       const [, type, uid] = i.customId.split(':');
@@ -2550,6 +2551,7 @@ const lvLast = new Map(); // آخر روم كتب فيه العضو (حتى نر
 client.on(Events.MessageCreate, async (msg) => {
   try {
     if (!msg.guild || msg.author.bot || !msg.member) return;
+    ACH.onMessage(msg);                                  // عدّاد الإنجازات العالمي (رسائل • منشن • ردود • ميديا • أيام)
     const c = get(msg.guild.id), L0 = lvCfg(c);
     const cmd = msg.content.trim().toLowerCase();
     const key = cmd === L0.cmd.rank.name ? 'rank' : cmd === L0.cmd.top.name ? 'top' : (CMD?.keyOf(msg) || null); // + اختصارات !cmd
@@ -2681,8 +2683,14 @@ const CS = require('./modules/cardstyle')({
 }); // تخصيص بطاقات !rank و !stats لكل عضو
 const imgName = (base, buf) => (buf[0] === 0xff ? `${base}.jpg` : `${base}.png`);
 const SC = require('./modules/statscards')({ createCanvas, LVSC, LVC, LVF, lvBg, lvFit, lvAvatar, lvNum, CSH: CS });
+const ACH = require('./modules/achievements')({
+  DATA_DIR, log, client, createCanvas, LVC, LVF, LVSC, lvBg, lvFit, lvAvatar, lvNum, lvInfo, lvLoadAv, dayKey, CS, EPHEMERAL, enqueue,
+  lvDbAll: () => lvDb,
+  marryOf: (gid, uid) => CMD?.marryOf(gid, uid) || null,
+  ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, SeparatorSpacingSize, MessageFlags, AttachmentBuilder,
+}); // الإنجازات العالمية + النقاط + التوب العالمي (!achievements / !gtop) — النقاط تظهر بـ !profile
 const PF = require('./modules/profile')({
-  DATA_DIR, log, client, createCanvas, loadImage, EPHEMERAL, CS, LVC, LVF, LVSC, lvBg, lvFit, lvNum, lvInfo, lvUser, lvAvatar, fetchBuf, enqueue,
+  DATA_DIR, log, client, createCanvas, loadImage, EPHEMERAL, CS, LVC, LVF, LVSC, lvBg, lvFit, lvNum, lvInfo, lvUser, lvAvatar, fetchBuf, enqueue, ach: ACH,
   lvAll: (gid) => lvDb[gid] || {},
   marryOf: (gid, uid) => CMD?.marryOf(gid, uid) || null,
   ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, ModalBuilder, TextInputBuilder, TextInputStyle, AttachmentBuilder,
@@ -2735,7 +2743,7 @@ setInterval(() => {
   try {
     for (const g of client.guilds.cache.values()) for (const ch of g.channels.cache.values()) {
       if (!ch.isVoiceBased?.() || ch.id === g.afkChannelId) continue;
-      for (const m of ch.members.values()) { if (m.user.bot) continue; ACT.voice(g.id, m.id, 1); bump(g.id, 'v'); }
+      for (const m of ch.members.values()) { if (m.user.bot) continue; ACT.voice(g.id, m.id, 1); bump(g.id, 'v'); if (!m.voice.deaf) ACH.onVoice(m.id); }
     }
   } catch (e) { log('voice-stats', e.message); }
 }, 60000).unref();
@@ -3243,7 +3251,7 @@ process.on('uncaughtException', (e) => log('uncaughtException', e?.message || e)
 client.on('error', (e) => log('client', e.message));
 const TRUST = require('./modules/trust')({ DATA_DIR, log });
 const SLASH = require('./commands/slash')({ client, log, DATA_DIR }); // أوامر السلاش: كل الملفات تسجّل أوامرها هنا
-CMD = require('./commands/cmd')({ client, DATA_DIR, log, get, save, lvCfg, trust: TRUST, icon: iconReact, profile: PF, stats: statsCommand, panels: { automod: amHome, reply: arHome, admin: (g) => adminPanel(g), welcome: (g, u) => welcomePanel(g, u), prot: (g) => PROT?.home(g) }, lang: (gid) => GS.langOf(gid), slash: SLASH, lvRun,
+CMD = require('./commands/cmd')({ client, DATA_DIR, log, get, save, lvCfg, trust: TRUST, icon: iconReact, profile: PF, ach: ACH, stats: statsCommand, panels: { automod: amHome, reply: arHome, admin: (g) => adminPanel(g), welcome: (g, u) => welcomePanel(g, u), prot: (g) => PROT?.home(g) }, lang: (gid) => GS.langOf(gid), slash: SLASH, lvRun,
   lv: { db: lvDb, save: lvSave, info: lvInfo, need: lvNeed, user: lvUser, rewards: lvApplyRewards } });
 PROT = require('./modules/protection')({
   client, DATA_DIR, log, slash: SLASH, trust: TRUST, get, save, sendLog, card, ts, uline, who, avatarURL, iconURL, row, EPHEMERAL,

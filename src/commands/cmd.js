@@ -16,7 +16,7 @@ const {
 } = require('discord.js');
 
 module.exports = function initCmd(ctx) {
-  const { client, DATA_DIR, log, get, lvCfg, panels = {}, trust, icon = () => '', profile, stats, slash, lvRun, lang = () => 'ar' } = ctx;
+  const { client, DATA_DIR, log, get, lvCfg, panels = {}, trust, icon = () => '', profile, ach, stats, slash, lvRun, lang = () => 'ar' } = ctx;
   const V2 = MessageFlags.IsComponentsV2;
   TRACE.install(client); // يربط تغييرات الأعضاء بصاحب الأمر (للوقات)
   const NOPING = { parse: [], repliedUser: false };
@@ -79,6 +79,8 @@ module.exports = function initCmd(ctx) {
     top: { cat: 'levels', icon: 'trend', title: 'توب المستوى', desc: 'صورة متصدرين اللفل (كتابي/صوتي). اسم الأمر وروم الاستخدام من «نظام اللفل» بلوحة !welcome.', usage: '!top', perm: null, cd: 5, native: true },
     rank: { cat: 'levels', icon: 'star', title: 'رانك المستوى', desc: 'بطاقة لفلك الكتابي والصوتي. اسم الأمر وروم الاستخدام من «نظام اللفل» بلوحة !welcome.', usage: '!rank', perm: null, cd: 5, native: true },
     profile: { cat: 'levels', icon: 'user', title: 'البروفايل', desc: 'بطاقة بروفايل طولية: صورتك + البنر + اللفل الكتابي والصوتي + حالة الزواج. زر «تخصيص» تحتها: ألوان/تدريج/خطوط/صورة خلفية + صورة البروفايل والبنر (أو الرجوع لأفتار وبنر ديسكورد). بدون عضو يعرض بروفايلك.', usage: '!profile [@عضو | آيدي | رد على رسالته]', perm: null, cd: 5 },
+    achievements: { cat: 'levels', icon: 'star', title: 'الإنجازات', desc: 'لوحة إنجازات عالمية (٦٩ إنجاز: رسائل • صوت • مستوى • يومية • اجتماعي • بروفايل • كوين • خاص). الإنجازات والنقاط موحّدة لكل السيرفرات، وتستلم مكافأتك بزر «استلام المكافآت».', usage: '!achievements', perm: null, cd: 5 },
+    gtop: { cat: 'levels', icon: 'chart', title: 'التوب العالمي', desc: 'أعلى ١٠ أعضاء بالنقاط (مجموع مكافآت الإنجازات) على مستوى كل السيرفرات، مع ترتيبك ونقاطك.', usage: '!gtop', perm: null, cd: 8 },
     clear: { cat: 'chat', icon: 'trash', title: 'حذف رسائل', desc: 'يحذف عدداً من آخر رسائل الروم (حتى 100). بدون رقم يحذف 100 رسالة. ويمكن تحديد عضو لحذف رسائله فقط. الرسائل الأقدم من 14 يوم لا تُحذف (قيد ديسكورد).', usage: '!clear [العدد] [@عضو]  (بدون رقم = 100)', perm: P.ManageMessages, permName: 'Manage Messages', cd: 0, delReply: true, delSec: 5 },
     slowmode: { cat: 'chat', icon: 'hourglass', title: 'الوضع البطيء', desc: 'يفعّل أو يلغي الوضع البطيء. الوحدات: s ث • m د • h س. بدون قيمة يعرض الحالي.', usage: '!slowmode <10s | 5m | 1h | off> [#روم]', perm: P.ManageChannels, permName: 'Manage Channels', cd: 0 },
     lock: { cat: 'chat', icon: 'noentry', title: 'قفل الشات', desc: 'يمنع @everyone من الكتابة في الروم (أو الدخول إن كان صوتياً).', usage: '!lock [#روم]', perm: P.ManageChannels, permName: 'Manage Channels', cd: 0 },
@@ -98,7 +100,7 @@ module.exports = function initCmd(ctx) {
   const CATS = {
     general: { icon: 'users', name: 'الأوامر العامة', desc: 'معلومات وأدوات يستخدمها الجميع', order: ['help', 'ping', 'avatar', 'banner', 'userinfo', 'serverinfo', 'stats', 'serverstats', 'afk'] },
     fun: { icon: 'party', name: 'الترفيه', desc: 'حضن • بوسة • زواج • طلاق', order: ['funny', 'hug', 'kiss', 'marriage', 'divorce'] },
-    levels: { icon: 'star', name: 'المستويات', desc: 'الرانك والتوب والبروفايل', order: ['rank', 'top', 'profile'] },
+    levels: { icon: 'star', name: 'المستويات', desc: 'الرانك والتوب والبروفايل والإنجازات', order: ['rank', 'top', 'profile', 'achievements', 'gtop'] },
     invites: { icon: 'ticket', name: 'الدعوات', desc: 'تفاصيل الدعوات وأفضل الداعين', order: ['invite', 'topinvite'] },
     chat: { icon: 'chat', name: 'إدارة الشات', desc: 'حذف • قفل • إخفاء • وضع بطيء • روم الصور', order: ['clear', 'slowmode', 'lock', 'unlock', 'hide', 'unhide', 'snipe', 'setpic', 'setline', 'autoline', 'greet'] },
     voice: { icon: 'mic', name: 'الصوت', desc: 'ميوت صوتي وصلاحية الكاميرا والشير', order: ['vmute', 'uvmute', 'live'] },
@@ -910,6 +912,14 @@ module.exports = function initCmd(ctx) {
       if (sent && c.delReply) del(sent, c.delSec);
     } catch (e) { log('profile', e.stack || e.message); await failR(msg, ':ic-cross: ما قدرت أرسم البروفايل، حاول مرة ثانية.'); }
   };
+  RUN.achievements = async (msg) => {
+    if (!ach) return void (await failR(msg, ':ic-cross: نظام الإنجازات غير محمّل.'));
+    try { await ach.send(msg); } catch (e) { log('achievements', e.stack || e.message); await failR(msg, ':ic-cross: ما قدرت أفتح الإنجازات، حاول مرة ثانية.'); }
+  };
+  RUN.gtop = async (msg) => {
+    if (!ach) return void (await failR(msg, ':ic-cross: نظام الإنجازات غير محمّل.'));
+    try { await ach.sendTop(msg); } catch (e) { log('gtop', e.stack || e.message); await failR(msg, ':ic-cross: ما قدرت أرسم التوب العالمي، حاول مرة ثانية.'); }
+  };
   RUN.divorce = async (msg) => {
     const g = msg.guild, f = fxg(g.id), m = marryOf(g.id, msg.author.id);
     if (!m) return void (await failR(msg, ':ic-warn: انت مو متزوج.'));
@@ -1202,8 +1212,8 @@ module.exports = function initCmd(ctx) {
       keys: ['allow', 'avatar', 'banner', 'deny', 'help', 'perms', 'ping', 'serverinfo', 'suggest', 'userinfo'],
     },
     stats: {
-      icon: 'chart', name: 'الإحصائيات', desc: 'الرانك • التوب • البروفايل • الستات • XP • الدعوات',
-      keys: ['addxp', 'invite', 'profile', 'rank', 'removexp', 'resetlevel', 'serverstats', 'setlevel', 'stats', 'top', 'topinvite', 'xp'],
+      icon: 'chart', name: 'الإحصائيات', desc: 'الرانك • التوب • البروفايل • الإنجازات • الستات • XP • الدعوات',
+      keys: ['achievements', 'addxp', 'gtop', 'invite', 'profile', 'rank', 'removexp', 'resetlevel', 'serverstats', 'setlevel', 'stats', 'top', 'topinvite', 'xp'],
     },
     fun: {
       icon: 'party', name: 'الترفيه', desc: 'حضن • بوسة • زواج • ألعاب • نسب',
