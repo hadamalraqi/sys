@@ -1,6 +1,6 @@
 {
   "name": "welcome-bot",
-  "version": "0.25.0",
+  "version": "0.26.0",
   "description": "Fyora Welcome Bot — بوت ديسكورد (ترحيب • حماية • أوامر إدارة • لفل) بأوامر ! وأوامر سلاش",
   "main": "src/index.js",
   "scripts": {
