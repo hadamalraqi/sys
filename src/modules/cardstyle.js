@@ -44,9 +44,31 @@ module.exports = function initCardStyle(D) {
     }, 1000);
     timer.unref?.();
   };
+  /* ── خلفيات المتجر (assets/shop/<id>.jpg) — تُشترى بالنقاط وتبقى دائمة، وتنطبق على !rank و!stats و!profile ── */
+  const SHOP_DIR = path.join(__dirname, '..', '..', 'assets', 'shop');
+  const SHOP = [
+    { id: 'skulls', name: 'جماجم', price: 4000 }, { id: 'metal', name: 'معدن متصدّع', price: 4000 },
+    { id: 'sakura', name: 'كرز أبيض', price: 4500 }, { id: 'press', name: 'صحف قديمة', price: 5000 },
+    { id: 'carpet', name: 'سجادة عتيقة', price: 5500 }, { id: 'graffiti', name: 'جدار جرافيتي', price: 6000 },
+    { id: 'knight', name: 'الفارس الحزين', price: 7000 }, { id: 'eclipse', name: 'كسوف', price: 8000 },
+    { id: 'starry', name: 'ليلة دوّامة', price: 9000 }, { id: 'moon', name: 'قمر وحقل أحمر', price: 10000 },
+  ];
+  const SHOP_BY = Object.fromEntries(SHOP.map((b) => [b.id, b]));
+  const shopCache = new Map();
+  async function loadShop(id) {
+    if (!SHOP_BY[id]) return null;
+    const hit = shopCache.get(id); if (hit) return hit;
+    try {
+      const img = await loadImage(fs.readFileSync(path.join(SHOP_DIR, id + '.jpg')));
+      const sm = createCanvas(16, 16), sc = sm.getContext('2d'); sc.drawImage(img, 0, 0, 16, 16);
+      const px = sc.getImageData(0, 0, 16, 16).data; let t = 0;
+      for (let i = 0; i < px.length; i += 4) t += (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]) / 255;
+      const r = { img, lum: t / 256 }; shopCache.set(id, r); return r;
+    } catch (e) { log('cardstyle-shop', e.message); return null; }
+  }
   const imgFile = (uid) => path.join(IMG_DIR, `${uid}.jpg`);
-  const styleOf = (uid) => ({ ...DEF, img: false, lum: 0.4, ...(db[uid] || {}) });
-  const put = (uid, s) => { db[uid] = { c1: s.c1, c2: s.c2, line: s.line, num: s.num, img: !!s.img, lum: s.lum }; save(); };
+  const styleOf = (uid) => ({ ...DEF, img: false, shop: null, lum: 0.4, ...(db[uid] || {}) });
+  const put = (uid, s) => { db[uid] = { c1: s.c1, c2: s.c2, line: s.line, num: s.num, img: !!s.img, shop: s.shop || null, lum: s.lum }; save(); };
   const dropImg = (uid) => { try { fs.unlinkSync(imgFile(uid)); } catch {} imgCache.delete(uid); };
 
   /* ── كاش صغير للصور المفكوكة (حتى ما تثقل الذاكرة) ── */
@@ -65,9 +87,11 @@ module.exports = function initCardStyle(D) {
 
   /* ── الثيم الجاهز للرسم ── */
   async function themeFrom(uid, s) {
-    const image = s.img ? await loadBg(uid) : null;
+    let image = null, il = s.lum;
+    if (s.shop) { const sh = await loadShop(s.shop); if (sh) { image = sh.img; il = sh.lum; } }
+    if (!image && s.img) image = await loadBg(uid);
     const type = image ? 'img' : 'color';
-    const l = image ? s.lum : (lum(s.c1) + lum(s.c2)) / 2;
+    const l = image ? il : (lum(s.c1) + lum(s.c2)) / 2;
     // تعتيم تلقائي خفيف: يزيد شوي كلما كانت الخلفية أفتح (صورة: 14%–40% • ألوان: 0%–30%)
     const dim = image ? clamp(0.14 + 0.26 * l, 0.14, 0.4) : clamp(l * 0.32, 0, 0.3);
     return { bg: { type, c1: s.c1, c2: s.c2, image }, line: s.line, num: s.num, dim, bgLum: clamp(l * (1 - dim), 0, 1) };
@@ -100,7 +124,7 @@ module.exports = function initCardStyle(D) {
     const sm = createCanvas(16, 16), sc = sm.getContext('2d'); sc.drawImage(cv, 0, 0, 16, 16);
     const px = sc.getImageData(0, 0, 16, 16).data; let t = 0;
     for (let i = 0; i < px.length; i += 4) t += (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]) / 255;
-    const s = styleOf(uid); s.img = true; s.lum = t / 256; put(uid, s);
+    const s = styleOf(uid); s.img = true; s.shop = null; s.lum = t / 256; put(uid, s);
   }
   async function fetchLimited(url, max) {
     const u = new URL(url);
@@ -124,7 +148,7 @@ module.exports = function initCardStyle(D) {
   ];
   const TARGETS = { c1: 'خلفية (فوق)', c2: 'خلفية (تحت)', line: 'الخطوط', num: 'الأرقام' };
   const waiting = new Set();
-  const openRow = () => new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('cs:open').setLabel(':ic-palette: تخصيص').setStyle(ButtonStyle.Secondary));
+  const openRow = () => new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('pf:open').setLabel(':ic-palette: تخصيص').setStyle(ButtonStyle.Secondary));
 
   async function panel(i, t, note = '') {
     const uid = i.user.id, s = styleOf(uid), th = await themeFrom(uid, s);
@@ -151,7 +175,7 @@ module.exports = function initCardStyle(D) {
   function apply(uid, t, v) {
     const s = styleOf(uid);
     if (t === 'c1' || t === 'c2') {
-      if (s.img) { dropImg(uid); s.img = false; }
+      if (s.img || s.shop) { dropImg(uid); s.img = false; s.shop = null; }
       if (t === 'c1') { const solid = s.c1 === s.c2; s.c1 = v; if (solid) s.c2 = v; } else s.c2 = v;
     } else s[t] = v;
     put(uid, s);
@@ -215,7 +239,9 @@ module.exports = function initCardStyle(D) {
     }
   }
 
+  const setShop = (uid, id) => { if (!SHOP_BY[id]) return false; const s = styleOf(uid); dropImg(uid); s.img = false; s.shop = id; put(uid, s); return true; }; // تطبيق خلفية من المتجر
+  const clearBg = (uid) => { const s = styleOf(uid); dropImg(uid); s.img = false; s.shop = null; put(uid, s); };                                            // رجوع للألوان (يحذف صورة الجهاز/المتجر)
   const reset = (uid) => { dropImg(uid); delete db[uid]; save(); }; // إعادة ضبط تصميم العضو بالكامل
   // الأدوات المشتركة تُستخدم من profile.js (نفس ألوان/تدريج/خطوط بطاقات !rank و !stats)
-  return { theme, drawBg, handle, openRow, rgba, mix, on, hexOk, themeFrom, styleOf, saveImage, apply, dropImg, put, reset, PRESETS, TARGETS, waiting, fetchLimited, MAX_IMG, errText, lum };
+  return { theme, drawBg, handle, openRow, rgba, mix, on, hexOk, themeFrom, styleOf, saveImage, apply, dropImg, put, reset, PRESETS, TARGETS, SHOP, SHOP_BY, setShop, clearBg, waiting, fetchLimited, MAX_IMG, errText, lum };
 };

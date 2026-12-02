@@ -221,41 +221,79 @@ module.exports = function initProfile(D) {
     });
   }
 
-  /* ── لوحة التخصيص (مخفية للعضو نفسه) ── */
-  async function panel(i, t, note = '') {
-    const uid = i.user.id, s = CS.styleOf(uid), th = await CS.themeFrom(uid, s);
+  /* ── لوحة التخصيص + متجر النقاط (مخفية للعضو نفسه) ──
+   * الصفحات: h الرئيسية • s متجر الخلفيات (معاينة ثم شراء/تطبيق) • k تأكيد دفع تصريح الألوان • c تعديل الألوان (أثناء التصريح)
+   * الأسعار: خلفيات المتجر 4,000–10,000 (دائمة) • تصريح تغيير الألوان PRICE_COLOR لمدة PASS_MIN دقيقة • صورة خلفية من جهازك PRICE_UPLOAD لكل رفع
+   */
+  const PRICE_COLOR = 500, PASS_MIN = 20, PRICE_UPLOAD = 1000;
+  const fmt = (n) => lvNum(n);
+  const bgName = (st) => (st.shop ? `🛍️ ${CS.SHOP_BY[st.shop]?.name || 'المتجر'}` : st.img ? '🖼️ صورة من جهازك' : st.c1 === st.c2 ? `لون واحد ${st.c1}` : `تدريج ${st.c1} ← ${st.c2}`);
+  const btn = (id, label, style = ButtonStyle.Secondary, off = false) => new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style).setDisabled(off);
+  const row = (...c) => new ActionRowBuilder().addComponents(...c);
+
+  async function panel(i, view = 'h', arg = '', note = '') {
+    const uid = i.user.id, st = CS.styleOf(uid), bal = ach.balance(uid), left = ach.passLeft(uid);
+    if (view === 'c' && !left) { view = 'h'; note = note || ':ic-warn: انتهى تصريح تغيير الألوان.'; }
+    const prev = view === 's' && CS.SHOP_BY[arg] ? { ...st, shop: arg, img: false } : st;
+    const th = await CS.themeFrom(uid, prev);
     const member = i.member?.displayName ? i.member : await i.guild.members.fetch(uid);
     const buf = await enqueue(() => render(member, th)), name = buf[0] === 0xff ? 'preview.jpg' : 'preview.png';
-    const warn = Math.abs(CS.lum(s.num) - th.bgLum) < 0.22 ? '\n:ic-warn: لون الأرقام قريب من الخلفية وممكن ما يبين، جرّب لون أفتح/أغمق.' : '';
-    const opts = PRESETS.map(([e, n, h]) => ({ label: `${e} ${n}`, value: h }));
-    opts.push({ label: '🎨 لون مخصص (HEX)', value: 'custom' });
-    if (t === 'c2') opts.push({ label: '↩️ نفس لون فوق (لون واحد)', value: 'same' });
-    const bgNow = s.img ? 'صورة' : s.c1 === s.c2 ? `لون واحد ${s.c1}` : `تدريج ${s.c1} ← ${s.c2}`;
-    const hasA = has(uid, 'a'), hasB = has(uid, 'b');
-    return {
-      content: `:ic-palette: **تخصيص بروفايلك**\nالخلفية: ${bgNow} • الخطوط: ${s.line} • الأرقام: ${s.num}\nالصورة: ${hasA ? 'مخصصة' : 'ديسكورد (افتراضي)'} • البنر: ${hasB ? 'مخصص' : 'ديسكورد (افتراضي)'}\nتعدّل الحين: **${TARGETS[t]}**\n-# الألوان والخلفية مشتركة مع بطاقات !rank و !stats${note ? '\n' + note : ''}${warn}`,
-      files: [new AttachmentBuilder(buf, { name })], attachments: [],
-      components: [
-        new ActionRowBuilder().addComponents(...Object.entries(TARGETS).map(([k, l]) => new ButtonBuilder().setCustomId(`pf:t:${k}`).setLabel(l).setStyle(k === t ? ButtonStyle.Primary : ButtonStyle.Secondary))),
-        new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId(`pf:p:${t}`).setPlaceholder(`اختر لون ${TARGETS[t]}`).addOptions(opts)),
-        new ActionRowBuilder().addComponents(
-          new ButtonBuilder().setCustomId(`pf:av:${t}`).setLabel(':ic-avatar: صورة البروفايل').setStyle(ButtonStyle.Secondary),
-          new ButtonBuilder().setCustomId(`pf:bn:${t}`).setLabel(':ic-landscape: البنر').setStyle(ButtonStyle.Secondary),
-          new ButtonBuilder().setCustomId(`pf:avd:${t}`).setLabel('أفتار ديسكورد').setStyle(ButtonStyle.Secondary).setDisabled(!hasA),
-          new ButtonBuilder().setCustomId(`pf:bnd:${t}`).setLabel('بنر ديسكورد').setStyle(ButtonStyle.Secondary).setDisabled(!hasB)),
-        new ActionRowBuilder().addComponents(
-          new ButtonBuilder().setCustomId(`pf:img:${t}`).setLabel(':ic-image: صورة خلفية').setStyle(ButtonStyle.Secondary),
-          new ButtonBuilder().setCustomId(`pf:noimg:${t}`).setLabel('حذف الصورة').setStyle(ButtonStyle.Secondary).setDisabled(!s.img),
-          new ButtonBuilder().setCustomId(`pf:reset:${t}`).setLabel('إعادة ضبط الألوان').setStyle(ButtonStyle.Danger)),
-      ],
-    };
+    const warn = view === 'c' && Math.abs(CS.lum(st.num) - th.bgLum) < 0.22 ? '\n:ic-warn: لون الأرقام قريب من الخلفية وممكن ما يبين، جرّب لون أفتح/أغمق.' : '';
+    const hasA = has(uid, 'a'), hasB = has(uid, 'b'), own = ach.owned(uid), tail = note ? '\n' + note : '';
+    let content, components;
+    if (view === 's') {
+      const it = CS.SHOP_BY[arg], isOwn = it && ach.owns(uid, arg), lack = it ? it.price - bal : 0;
+      content = `🛍️ **متجر الخلفيات** — رصيدك: **${fmt(bal)}** 🪙\nخلفية دائمة تنطبق على بطاقات **!rank و !stats و !profile** وتبقى ملكك للأبد.\n` +
+        (it ? `المعاينة: **${it.name}** — ${isOwn ? '✅ مملوكة' : `**${fmt(it.price)}** 🪙${lack > 0 ? ` (ينقصك ${fmt(lack)})` : ''}`}` : 'اختر خلفية من القائمة لمعاينتها على بطاقتك.') + tail;
+      components = [
+        row(new StringSelectMenuBuilder().setCustomId('pf:shopsel:x').setPlaceholder('اختر خلفية للمعاينة').addOptions(CS.SHOP.map((b) => ({
+          label: `${b.name} — ${fmt(b.price)} 🪙`, description: ach.owns(uid, b.id) ? 'مملوكة ✅' : 'اضغط للمعاينة', value: b.id, default: b.id === arg })))),
+        row(it ? (isOwn ? btn(`pf:apply:${arg}`, 'تطبيق', ButtonStyle.Success, st.shop === arg) : btn(`pf:buy:${arg}`, `شراء (${fmt(it.price)} 🪙)`, ButtonStyle.Success, lack > 0)) : btn('pf:buy:x', 'شراء', ButtonStyle.Success, true),
+          btn('pf:home:c1', '↩️ رجوع')),
+      ];
+    } else if (view === 'k') {
+      content = `🎨 **تغيير الألوان**\nيكلّف **${fmt(PRICE_COLOR)}** 🪙 ويفتح لك تعديل (الخلفية • الخطوط • الأرقام) لمدة **${PASS_MIN} دقيقة** — غيّر قد ما تبي خلالها.\nرصيدك: **${fmt(bal)}** 🪙${bal < PRICE_COLOR ? `\n:ic-warn: ينقصك ${fmt(PRICE_COLOR - bal)} 🪙 — اجمعها من !achievements` : ''}${tail}`;
+      components = [row(btn('pf:cpay:c1', `دفع ${fmt(PRICE_COLOR)} 🪙`, ButtonStyle.Success, bal < PRICE_COLOR), btn('pf:home:c1', '↩️ رجوع'))];
+    } else if (view === 'c') {
+      const t = TARGETS[arg] ? arg : 'c1';
+      const opts = PRESETS.map(([e, n, h]) => ({ label: `${e} ${n}`, value: h }));
+      opts.push({ label: '🎨 لون مخصص (HEX)', value: 'custom' });
+      if (t === 'c2') opts.push({ label: '↩️ نفس لون فوق (لون واحد)', value: 'same' });
+      content = `🎨 **تعديل الألوان** — باقي **${Math.ceil(left / 60000)}** دقيقة من تصريحك\nالخلفية: ${bgName(st)} • الخطوط: ${st.line} • الأرقام: ${st.num}\nتعدّل الحين: **${TARGETS[t]}**${st.shop || st.img ? '\n:ic-warn: تغيير لون الخلفية يشيل الصورة الحالية (وخلفيات المتجر تبقى ملكك).' : ''}${tail}${warn}`;
+      components = [
+        row(...Object.entries(TARGETS).map(([k, l]) => btn(`pf:t:${k}`, l, k === t ? ButtonStyle.Primary : ButtonStyle.Secondary))),
+        row(new StringSelectMenuBuilder().setCustomId(`pf:p:${t}`).setPlaceholder(`اختر لون ${TARGETS[t]}`).addOptions(opts)),
+        row(btn('pf:home:c1', '↩️ رجوع')),
+      ];
+    } else {
+      content = `:ic-palette: **تخصيص بطاقتك** (رانك • ستات • بروفايل)\n💰 رصيدك: **${fmt(bal)}** 🪙\nالخلفية: ${bgName(st)} • الخطوط: ${st.line} • الأرقام: ${st.num}\nالصورة: ${hasA ? 'مخصصة' : 'ديسكورد (افتراضي)'} • البنر: ${hasB ? 'مخصص' : 'ديسكورد (افتراضي)'}\n` +
+        `-# 🛍️ خلفيات المتجر 4,000–10,000 (دائمة) • 🎨 الألوان ${fmt(PRICE_COLOR)} (${PASS_MIN} دقيقة تعديل) • 🖼️ خلفية من جهازك ${fmt(PRICE_UPLOAD)}${tail}`;
+      components = [
+        row(btn('pf:shop:x', '🛍️ متجر الخلفيات', ButtonStyle.Primary),
+          btn('pf:colors:c1', left ? `🎨 الألوان (مفتوح ${Math.ceil(left / 60000)}د)` : `🎨 الألوان • ${fmt(PRICE_COLOR)}`),
+          btn('pf:upimg:c1', `🖼️ خلفية من جهازك • ${fmt(PRICE_UPLOAD)}`),
+          btn('pf:reset:c1', 'إعادة ضبط', ButtonStyle.Danger)),
+        row(btn('pf:av:c1', ':ic-avatar: صورة البروفايل'), btn('pf:bn:c1', ':ic-landscape: البنر'), btn('pf:avd:c1', 'أفتار ديسكورد', ButtonStyle.Secondary, !hasA), btn('pf:bnd:c1', 'بنر ديسكورد', ButtonStyle.Secondary, !hasB)),
+      ];
+      if (own.length || st.shop || st.img) {
+        components.push(row(new StringSelectMenuBuilder().setCustomId('pf:mybg:x').setPlaceholder('🖼️ خلفياتي').addOptions([
+          { label: '🎨 بدون صورة (ألوان فقط)', value: 'none', default: !st.shop },
+          ...own.filter((id) => CS.SHOP_BY[id]).map((id) => ({ label: `🛍️ ${CS.SHOP_BY[id].name}`, value: id, default: st.shop === id })),
+        ].slice(0, 25))));
+      }
+    }
+    return { content, files: [new AttachmentBuilder(buf, { name })], attachments: [], components };
   }
 
-  /* انتظار صورة (ملف أو رابط) خلال دقيقة — kind: av (صورة البروفايل) • bn (البنر) • img (خلفية البطاقة) */
-  async function askImage(i, t, kind) {
-    const uid = i.user.id;
+  /* انتظار صورة (ملف أو رابط) خلال دقيقة — kind: av (صورة البروفايل) • bn (البنر) • img (خلفية من جهازك، مدفوعة) */
+  async function askImage(i, kind) {
+    const uid = i.user.id, cost = kind === 'img' ? PRICE_UPLOAD : 0;
     if (CS.waiting.has(uid)) return void i.reply({ content: ':ic-warn: عندك طلب صورة شغّال، أرسل الصورة أو انتظر دقيقة.', flags: EPHEMERAL });
-    await i.update({ content: `:ic-image: أرسل **${WHAT[kind]}** الحين بهذا الروم (ملف أو رابط) خلال دقيقة.\nالحد الأقصى 5MB • اكتب \`الغاء\` للإلغاء.`, files: [], attachments: [], components: [] });
+    if (cost && ach.balance(uid) < cost) {
+      await i.deferUpdate();
+      return void (await i.editReply(await panel(i, 'h', '', `:ic-warn: رفع خلفية من جهازك يكلّف **${fmt(cost)}** 🪙 وعندك **${fmt(ach.balance(uid))}** فقط.`)));
+    }
+    await i.update({ content: `:ic-image: أرسل **${WHAT[kind]}** الحين بهذا الروم (ملف أو رابط) خلال دقيقة.\nالحد الأقصى 5MB • اكتب \`الغاء\` للإلغاء.${cost ? `\n💰 ما ينخصم **${fmt(cost)}** 🪙 إلا إذا انقبلت الصورة.` : ''}`, files: [], attachments: [], components: [] });
     CS.waiting.add(uid);
     let m = null;
     try {
@@ -263,53 +301,86 @@ module.exports = function initProfile(D) {
       const col = await ch.awaitMessages({ filter: (x) => x.author.id === uid && (x.attachments.size > 0 || /https?:\/\/\S+/i.test(x.content) || /^(الغاء|إلغاء|cancel)$/i.test(x.content.trim())), max: 1, time: 60000, errors: ['time'] });
       m = col.first();
     } catch { m = null; } finally { CS.waiting.delete(uid); }
-    if (!m) return void (await i.editReply(await panel(i, t, ':ic-warn: انتهى الوقت، ما وصلتني صورة.')));
-    if (/^(الغاء|إلغاء|cancel)$/i.test(m.content.trim())) { m.delete().catch(() => {}); return void (await i.editReply(await panel(i, t, 'تم الإلغاء.'))); }
-    let note;
+    if (!m) return void (await i.editReply(await panel(i, 'h', '', ':ic-warn: انتهى الوقت، ما وصلتني صورة.')));
+    if (/^(الغاء|إلغاء|cancel)$/i.test(m.content.trim())) { m.delete().catch(() => {}); return void (await i.editReply(await panel(i, 'h', '', 'تم الإلغاء.'))); }
+    let note, charged = false;
     try {
       const at = m.attachments.find((a) => a.contentType?.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp)$/i.test(a.name || ''));
       if (at && at.size > CS.MAX_IMG) throw new Error('too-big');
       const url = at?.url || (/https?:\/\/\S+/i.exec(m.content) || [])[0];
       if (!url) throw new Error('type');
+      if (cost) { if (!ach.spend(uid, cost)) throw new Error('poor'); charged = true; }
       const buf = await CS.fetchLimited(url, CS.MAX_IMG);
       if (kind === 'img') await CS.saveImage(uid, buf); else await saveCustom(uid, kind === 'av' ? 'a' : 'b', buf);
-      note = `:ic-check: تم تعيين ${WHAT[kind]}.`;
-    } catch (e) { log('profile-img', e.message); note = CS.errText(e); }
+      note = `:ic-check: تم تعيين ${WHAT[kind]}.${cost ? ` (-${fmt(cost)} 🪙)` : ''}`;
+      ach.check(uid, true);
+    } catch (e) {
+      if (charged) ach.refund(uid, cost);                                // فشلت المعالجة: نرجّع النقاط
+      log('profile-img', e.message);
+      note = e.message === 'poor' ? `:ic-warn: ما عندك **${fmt(cost)}** 🪙.` : CS.errText(e);
+    }
     m.delete().catch(() => {});
-    return void (await i.editReply(await panel(i, t, note)));
+    return void (await i.editReply(await panel(i, 'h', '', note)));
   }
 
   async function handle(i) {
     if (!i.guild) return;
     const [, kind, a] = i.customId.split(':'), uid = i.user.id, tg = TARGETS[a] ? a : 'c1';
     if (i.isButton()) {
-      if (kind === 'open') { await i.deferReply({ flags: EPHEMERAL }); return void (await i.editReply(await panel(i, 'c1'))); }
-      if (kind === 'av' || kind === 'bn' || kind === 'img') return askImage(i, tg, kind);
+      if (kind === 'open') { await i.deferReply({ flags: EPHEMERAL }); return void (await i.editReply(await panel(i, 'h'))); }
+      if (kind === 'av' || kind === 'bn') return askImage(i, kind);
+      if (kind === 'upimg') return askImage(i, 'img');
       await i.deferUpdate();
-      let note = '';
-      if (kind === 'avd') { drop(uid, 'a'); note = 'رجعت صورتك لأفتار ديسكورد.'; }
+      let view = 'h', arg = '', note = '';
+      if (kind === 'home') { /* رجوع */ }
+      else if (kind === 'shop') { view = 's'; }
+      else if (kind === 'colors') { view = ach.passLeft(uid) ? 'c' : 'k'; arg = 'c1'; }
+      else if (kind === 'cpay') {
+        const r = ach.buyPass(uid, PRICE_COLOR, PASS_MIN * 60000);
+        if (r === 'poor') { view = 'k'; note = `:ic-warn: ما عندك **${fmt(PRICE_COLOR)}** 🪙.`; }
+        else { view = 'c'; arg = 'c1'; note = r === 'ok' ? `:ic-check: تم الدفع (-${fmt(PRICE_COLOR)} 🪙) — عدّل الحين!` : ''; }
+      } else if (kind === 'buy' || kind === 'apply') {
+        const it = CS.SHOP_BY[a];
+        if (!it) { view = 's'; }
+        else if (kind === 'apply' && !ach.owns(uid, a)) { view = 's'; arg = a; note = ':ic-warn: ما تملك هذي الخلفية.'; }
+        else if (kind === 'buy' && ach.owns(uid, a)) { view = 's'; arg = a; note = 'تملكها من قبل — اضغط تطبيق.'; }
+        else if (kind === 'buy' && !ach.spend(uid, it.price)) { view = 's'; arg = a; note = `:ic-warn: ينقصك ${fmt(it.price - ach.balance(uid))} 🪙.`; }
+        else { if (kind === 'buy') ach.addOwn(uid, a); CS.setShop(uid, a); note = kind === 'buy' ? `:ic-check: اشتريت **${it.name}** وتم تطبيقها (-${fmt(it.price)} 🪙) — تبقى ملكك للأبد.` : `:ic-check: تم تطبيق **${it.name}**.`; ach.check(uid, true); }
+      } else if (kind === 'avd') { drop(uid, 'a'); note = 'رجعت صورتك لأفتار ديسكورد.'; }
       else if (kind === 'bnd') { drop(uid, 'b'); note = 'رجع بنرك لبنر ديسكورد (أو التدريج إذا ما عندك بنر).'; }
-      else if (kind === 'noimg') { const s = CS.styleOf(uid); CS.dropImg(uid); s.img = false; CS.put(uid, s); }
-      else if (kind === 'reset') { CS.reset(uid); note = 'تمت إعادة ضبط الألوان للتصميم الأساسي (تشمل !rank و !stats).'; }
-      return void (await i.editReply(await panel(i, tg, note)));
+      else if (kind === 'reset') { CS.reset(uid); note = 'تمت إعادة ضبط التصميم الأساسي (تشمل !rank و !stats) — خلفياتك المشتراة تبقى ملكك.'; }
+      else if (kind === 't') { if (ach.passLeft(uid)) { view = 'c'; arg = tg; } else note = ':ic-warn: انتهى تصريح تغيير الألوان.'; }
+      return void (await i.editReply(await panel(i, view, arg, note)));
     }
-    if (i.isStringSelectMenu() && kind === 'p' && TARGETS[a]) {
-      const v = i.values[0];
-      if (v === 'custom') {
-        return void (await i.showModal(new ModalBuilder().setCustomId(`pf:hex:${a}`).setTitle(`لون ${TARGETS[a]}`).addComponents(
-          new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('hex').setLabel('كود اللون HEX (مثال: #ff8800)').setStyle(TextInputStyle.Short).setMinLength(3).setMaxLength(7).setRequired(true)))));
+    if (i.isStringSelectMenu()) {
+      if (kind === 'shopsel') { await i.deferUpdate(); return void (await i.editReply(await panel(i, 's', i.values[0]))); }
+      if (kind === 'mybg') {
+        await i.deferUpdate();
+        const v = i.values[0]; let note = '';
+        if (v === 'none') { CS.clearBg(uid); note = 'رجعت للألوان بدون صورة.'; }
+        else if (ach.owns(uid, v) && CS.setShop(uid, v)) note = `:ic-check: تم تطبيق **${CS.SHOP_BY[v].name}**.`;
+        return void (await i.editReply(await panel(i, 'h', '', note)));
       }
-      await i.deferUpdate();
-      const hv = v === 'same' ? CS.styleOf(uid).c1 : CS.hexOk(v);
-      if (hv) { if (v === 'same') CS.apply(uid, 'c2', hv); else CS.apply(uid, a, hv); }
-      return void (await i.editReply(await panel(i, a)));
+      if (kind === 'p' && TARGETS[a]) {
+        if (!ach.passLeft(uid)) { await i.deferUpdate(); return void (await i.editReply(await panel(i, 'k', '', ':ic-warn: انتهى تصريح تغيير الألوان.'))); }
+        const v = i.values[0];
+        if (v === 'custom') {
+          return void (await i.showModal(new ModalBuilder().setCustomId(`pf:hex:${a}`).setTitle(`لون ${TARGETS[a]}`).addComponents(
+            new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('hex').setLabel('كود اللون HEX (مثال: #ff8800)').setStyle(TextInputStyle.Short).setMinLength(3).setMaxLength(7).setRequired(true)))));
+        }
+        await i.deferUpdate();
+        const hv = v === 'same' ? CS.styleOf(uid).c1 : CS.hexOk(v);
+        if (hv) { if (v === 'same') CS.apply(uid, 'c2', hv); else CS.apply(uid, a, hv); ach.check(uid, true); }
+        return void (await i.editReply(await panel(i, 'c', a)));
+      }
     }
     if (i.isModalSubmit() && kind === 'hex' && TARGETS[a]) {
+      if (!ach.passLeft(uid)) return void (await i.reply({ content: ':ic-warn: انتهى تصريح تغيير الألوان، افتح «تخصيص» من جديد.', flags: EPHEMERAL }));
       const hv = CS.hexOk(i.fields.getTextInputValue('hex'));
       if (!hv) return void (await i.reply({ content: ':ic-warn: كود غير صحيح. مثال: `#ff8800` أو `f80`', flags: EPHEMERAL }));
-      CS.apply(uid, a, hv);
-      if (i.isFromMessage()) { await i.deferUpdate(); return void (await i.editReply(await panel(i, a))); }
-      await i.deferReply({ flags: EPHEMERAL }); return void (await i.editReply(await panel(i, a)));
+      CS.apply(uid, a, hv); ach.check(uid, true);
+      if (i.isFromMessage()) { await i.deferUpdate(); return void (await i.editReply(await panel(i, 'c', a))); }
+      await i.deferReply({ flags: EPHEMERAL }); return void (await i.editReply(await panel(i, 'c', a)));
     }
   }
 

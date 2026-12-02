@@ -4,6 +4,7 @@
  * - التقدم يُحسب من نشاط العضو بكل السيرفرات: رسائل • فويس • لفل • اجتماعي • بروفايل • أيام متتالية.
  * - الإنجاز المكتمل يُستلم بزر «استلام المكافأة» ويضيف نقاط (كوين) لحساب العضو العالمي.
  * - أوامر: !achievements (لوحة الإنجازات) • !gtop (التوب العالمي بالنقاط) — والنقاط تظهر بـ !profile.
+ * نf الإنجازات اللي وصلها إشعار خاص • own الخلفيات المشتراة من المتجر • pc نهاية «تصريح تغيير الألوان»
  * البيانات: data/achievements.json → { meta: { start }, users: { [uid]: { c, e, m, v, mn, rp, md, sd, bd, ld, f, cl } } }
  *   c نقاط حالية • e مجموع ما كسبه • m رسائل • v دقائق صوت • mn منشن • rp ردود • md ميديا
  *   sd سلسلة أيام حالية • bd أطول سلسلة • ld آخر يوم نشاط • f أول ظهور • cl الإنجازات المستلمة { id: وقت }
@@ -36,7 +37,7 @@ module.exports = function initAchievements(D) {
     }, 8000);
     timer.unref?.();
   };
-  const user = (uid) => (db.users[uid] ||= { c: 0, e: 0, m: 0, v: 0, mn: 0, rp: 0, md: 0, sd: 0, bd: 0, ld: '', f: Date.now(), cl: {} });
+  const user = (uid) => (db.users[uid] ||= { c: 0, e: 0, m: 0, v: 0, mn: 0, rp: 0, md: 0, sd: 0, bd: 0, ld: '', f: Date.now(), cl: {}, nf: {}, own: [], pc: 0 });
   const peek = (uid) => db.users[uid] || { c: 0, e: 0, m: 0, v: 0, mn: 0, rp: 0, md: 0, sd: 0, bd: 0, ld: '', f: Date.now(), cl: {} }; // قراءة بدون إنشاء سجل (حتى ما ينفخ الملف بمجرد عرض بروفايل)
   const touchDay = (u) => {
     const t = dayKey();
@@ -105,7 +106,7 @@ module.exports = function initAchievements(D) {
     x.pfAv = has('a'); x.pfBn = has('b');
     const s = CS.styleOf(uid);
     x.pfCl = s.c1 !== '#2a1f1a' || s.c2 !== '#43302a' || s.line !== '#c4826f' || s.num !== '#ffffff';
-    x.pfBg = !!s.img;
+    x.pfBg = !!s.img || !!s.shop;
     x.done = DEFS.filter((d) => !d.meta && d.val(u, x) >= d.goal).length;
     return { u, x };
   }
@@ -143,16 +144,16 @@ module.exports = function initAchievements(D) {
       const ru = msg.mentions.repliedUser;
       if (msg.reference?.messageId && (ru ? ru.id !== msg.author.id && !ru.bot : true)) u.rp++;
       if (msg.attachments?.size) u.md++;
-      save();
+      save(); check(msg.author.id);
     } catch (e) { log('ach-msg', e.message); }
   }
-  function onVoice(uid) { try { const u = user(uid); u.v++; touchDay(u); save(); } catch (e) { log('ach-voice', e.message); } }
+  function onVoice(uid) { try { const u = user(uid); u.v++; touchDay(u); save(); check(uid); } catch (e) { log('ach-voice', e.message); } }
 
   /* ───────────── الترتيب العالمي ───────────── */
   const topCache = { t: 0, list: [], pos: new Map() };
   function board() {
     if (Date.now() - topCache.t < 30000) return topCache;
-    const list = Object.entries(db.users).filter(([, u]) => u.c > 0).sort((a, b) => b[1].c - a[1].c || a[1].f - b[1].f);
+    const list = Object.entries(db.users).filter(([, u]) => u.e > 0).sort((a, b) => b[1].e - a[1].e || a[1].f - b[1].f); // الترتيب بمجموع ما كسبه (الصرف بالمتجر ما ينزّل ترتيبك)
     topCache.t = Date.now(); topCache.list = list; topCache.pos = new Map(list.map(([id], i) => [id, i + 1]));
     return topCache;
   }
@@ -160,6 +161,48 @@ module.exports = function initAchievements(D) {
   function info(uid) {
     const u = db.users[uid] || { c: 0 }, st = states(uid);
     return { coins: u.c || 0, rank: board().pos.get(uid) || null, done: st.filter((s) => s.claimed || s.v >= s.d.goal).length, total: TOTAL, ready: st.filter((s) => s.ready).length };
+  }
+
+  /* ───────────── الاقتصاد: صرف النقاط + ملكية الخلفيات + تصريح الألوان (يستخدمها متجر التخصيص) ───────────── */
+  const balance = (uid) => db.users[uid]?.c || 0;
+  function spend(uid, n) { const u = db.users[uid]; if (!u || n <= 0 || u.c < n) return false; u.c -= n; save(); return true; }
+  function refund(uid, n) { const u = user(uid); u.c += n; save(); }          // استرجاع لرصيد فقط (ما يزيد مجموع المكتسب)
+  const owns = (uid, id) => !!db.users[uid]?.own?.includes(id);
+  const owned = (uid) => [...(db.users[uid]?.own || [])];
+  function addOwn(uid, id) { const u = user(uid); u.own ||= []; if (!u.own.includes(id)) u.own.push(id); save(); }
+  const passLeft = (uid) => Math.max(0, (db.users[uid]?.pc || 0) - Date.now());
+  function buyPass(uid, price, ms) {
+    if (passLeft(uid) > 0) return 'active';
+    if (!spend(uid, price)) return 'poor';
+    user(uid).pc = Date.now() + ms; save(); return 'ok';
+  }
+
+  /* ───────────── إشعار الخاص عند اكتمال إنجاز (مع زر استلام) ───────────── */
+  const lastChk = new Map(), lastDm = new Map();
+  async function notify(uid, defs) {
+    const usr = client.users.cache.get(uid) || await client.users.fetch(uid).catch(() => null);
+    if (!usr) return;
+    const sum = defs.reduce((a, d) => a + d.reward, 0);
+    const lines = defs.slice(0, 8).map((d) => `🎁 **${d.name}** — ${d.desc} • 🪙 +${lvNum(d.reward)}`).join('\n') + (defs.length > 8 ? `\n… و${defs.length - 8} إنجاز آخر` : '');
+    const box = new ContainerBuilder().setAccentColor(0xf5a623)
+      .addTextDisplayComponents(new TextDisplayBuilder().setContent(`## 🎉 ${defs.length > 1 ? 'اكتملت إنجازات جديدة' : 'اكتمل إنجاز جديد'}!\n${lines}\n\n💰 مجموع المكافآت: **+${lvNum(sum)}** 🪙\n-# اضغط الزر لاستلامها وإضافتها لنقاطك • تفاصيل أكثر: !achievements`))
+      .addActionRowComponents(new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`ach:dm:${uid}`).setLabel('استلام المكافأة').setStyle(ButtonStyle.Success)));
+    await usr.send({ components: [box], flags: V2 }).catch(() => {});        // الخاص مقفول؟ ما يهم، تلقاها بلوحة !achievements
+  }
+  async function check(uid, force) {
+    try {
+      const now = Date.now(), u = db.users[uid];
+      if (!u || (!force && now - (lastChk.get(uid) || 0) < 20000)) return;
+      lastChk.set(uid, now);
+      const ready = states(uid).filter((s) => s.ready);
+      if (!u.nf) { u.nf = Object.fromEntries(ready.map((s) => [s.d.id, now])); save(); return; }   // حسابات قديمة: نسجّل الجاهز حالياً بدون إزعاج
+      const fresh = ready.filter((s) => !u.nf[s.d.id]);
+      if (!fresh.length || now - (lastDm.get(uid) || 0) < 30000) return;                           // السبام: ننتظر ونعيد المحاولة بالفحص القادم
+      lastDm.set(uid, now);
+      for (const s of fresh) u.nf[s.d.id] = now;
+      save();
+      await notify(uid, fresh.map((s) => s.d));
+    } catch (e) { log('ach-check', e.message); }
   }
 
   /* ───────────── لوحة الإنجازات (Components V2) ───────────── */
@@ -199,6 +242,13 @@ module.exports = function initAchievements(D) {
 
   async function handle(i) {
     const [, kind, uid, cat = 'all', pg = '0'] = i.customId.split(':');
+    if (i.user.id === uid && kind === 'dm' && i.isButton()) {                 // زر «استلام المكافأة» داخل رسالة الخاص
+      const got = claim(uid, 'all'), sum = got.reduce((a, d) => a + d.reward, 0), inf = info(uid);
+      const text = got.length
+        ? `## ✅ تم الاستلام!\n🎁 استلمت **${got.length}** إنجاز • **+${lvNum(sum)}** 🪙\n\n💰 مجموع نقاطك الآن: **${lvNum(inf.coins)}** 🪙\n🌍 ترتيبك العالمي: **${inf.rank ? '#' + lvNum(inf.rank) : 'غير مصنف'}**\n-# تقدر تصرف نقاطك بمتجر الخلفيات: زر «تخصيص» تحت !profile`
+        : '⚠️ المكافآت هذي استلمتها من قبل.';
+      return void (await i.update({ components: [new ContainerBuilder().setAccentColor(got.length ? 0x3fb871 : 0x6b7280).addTextDisplayComponents(new TextDisplayBuilder().setContent(text))], flags: V2 }));
+    }
     if (i.user.id !== uid) return void (await i.reply({ content: '🔒 هذي لوحة إنجازات شخص ثاني، اكتب `!achievements` لفتح لوحتك.', flags: EPHEMERAL }));
     const okCat = cat === 'all' || CATS.some((c) => c[0] === cat) ? cat : 'all';
     if (i.isStringSelectMenu() && kind === 'c') return void (await i.update(panel(uid, i.values[0] === 'all' || CATS.some((c) => c[0] === i.values[0]) ? i.values[0] : 'all', 0)));
@@ -224,7 +274,7 @@ module.exports = function initAchievements(D) {
     lvBg(x, W2, H2);
     x.fillStyle = LVC.white; x.textAlign = 'right'; x.textBaseline = 'middle'; x.direction = 'rtl';
     x.font = `800 44px ${LVF.ar}`; x.fillText('التوب العالمي', 750, 74);
-    x.fillStyle = LVC.gray; x.font = `700 19px ${LVF.arM}`; x.fillText('أعلى ١٠ بالنقاط • كل السيرفرات', 750, 114);
+    x.fillStyle = LVC.gray; x.font = `700 19px ${LVF.arM}`; x.fillText('أعلى ١٠ بمجموع النقاط المكتسبة • كل السيرفرات', 750, 114);
     let y = 150;
     rows.forEach((r, i) => {
       const top = i < 3, h = top ? 76 : 62, cy = y + h / 2, col = [LVC.gold, LVC.silver, LVC.bronze][i];
@@ -233,7 +283,7 @@ module.exports = function initAchievements(D) {
       x.direction = 'ltr'; x.textBaseline = 'middle';
       x.fillStyle = top ? col : LVC.low; x.textAlign = 'center'; x.font = `700 ${top ? 36 : 23}px ${LVF.num}`; x.fillText(String(i + 1), 82, cy + 1);
       lvAvatar(x, r.img, 148, cy, top ? 26 : 21, r.name, i);
-      const val = `${lvNum(r.u.c)} pts`;
+      const val = `${lvNum(r.u.e)} pts`;
       x.textAlign = 'right'; x.font = `700 ${top ? 25 : 20}px ${LVF.num}`; x.fillStyle = top ? accent : LVC.white; x.fillText(val, 727, cy + 1);
       const vw = x.measureText(val).width, maxN = 727 - vw - 190 - 20;
       x.textAlign = 'left'; x.direction = 'rtl'; x.fillStyle = LVC.white; lvFit(x, r.name, `800 ${top ? 27 : 21}px ${LVF.ar}`, maxN);
@@ -244,7 +294,7 @@ module.exports = function initAchievements(D) {
     });
     if (!rows.length) { x.fillStyle = LVC.gray; x.textAlign = 'center'; x.direction = 'rtl'; x.font = `800 28px ${LVF.ar}`; x.fillText('لا أحد بعد — استلم مكافآت إنجازاتك بـ !achievements', 400, 480); }
     x.fillStyle = LVC.dim; x.textAlign = 'center'; x.direction = 'rtl'; x.font = `700 17px ${LVF.arM}`;
-    x.fillText(`ترتيبك: ${myRank ? '#' + lvNum(myRank) : 'غير مصنف'} • نقاطك: ${lvNum(me?.c || 0)}`, 400, 976);
+    x.fillText(`ترتيبك: ${myRank ? '#' + lvNum(myRank) : 'غير مصنف'} • المكتسب: ${lvNum(me?.e || 0)} • رصيدك: ${lvNum(me?.c || 0)}`, 400, 976);
     return cv.encode('png');
   }
   async function sendTop(msg) {
@@ -252,5 +302,5 @@ module.exports = function initAchievements(D) {
     return msg.reply({ files: [new AttachmentBuilder(png, { name: 'global-top.png' })], allowedMentions: { repliedUser: false } });
   }
 
-  return { onMessage, onVoice, info, panel, send, sendTop, handle, claim, DEFS: () => DEFS, _test: { db: () => db, states, context, BY_ID } };
+  return { onMessage, onVoice, info, panel, send, sendTop, handle, claim, check, balance, spend, refund, owns, owned, addOwn, passLeft, buyPass, DEFS: () => DEFS, _test: { db: () => db, states, context, BY_ID } };
 };

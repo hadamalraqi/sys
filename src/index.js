@@ -1099,6 +1099,7 @@ const row = (...c) => new ActionRowBuilder().addComponents(...c);
 
 client.on(Events.InteractionCreate, async (i) => {
   try {
+    if (i.customId === 'cs:open') return void (await PF.handle(i));   // أزرار تخصيص قديمة تفتح اللوحة الجديدة
     if (i.customId?.startsWith('cs:')) return void (await CS.handle(i)); // تخصيص البطاقات (cardstyle.js)
     if (i.customId?.startsWith('pf:')) return void (await PF.handle(i)); // تخصيص البروفايل (profile.js)
     if (i.customId?.startsWith('ach:')) return void (await ACH.handle(i)); // لوحة الإنجازات (achievements.js)
