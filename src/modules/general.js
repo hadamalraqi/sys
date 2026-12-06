@@ -105,7 +105,7 @@ module.exports = function initGeneral({ client, log, DATA_DIR, deps }) {
   async function rejoinAll() {
     for (const [gid, c] of Object.entries(db)) {
       if (!c.vc?.on) continue;
-      const g = client.guilds.cache.get(gid); if (!g) continue;
+      const g = client.guilds.cache.get(gid); if (!g || client.licensed?.(gid) === false) continue;
       if (g.members.me?.voice.channelId === c.vc.ch) continue;
       const r = await joinVc(g); if (!r.ok && r.err !== 'busy') log('voice-rejoin', gid, r.err);
     }

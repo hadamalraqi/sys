@@ -16,7 +16,13 @@ const { createCanvas, loadImage, GlobalFonts } = require('@napi-rs/canvas');
 /* ───────────── إعدادات عامة ───────────── */
 const W = 1000, H = 400;
 const EPHEMERAL = 64;
-const DATA_DIR = path.join(__dirname, '..', 'data');
+/* مجلد البيانات: على Railway ركّب Volume (يُكتشف تلقائياً عبر RAILWAY_VOLUME_MOUNT_PATH) أو حدّد DATA_DIR يدوياً — وإلا يبقى data/ جنب الكود */
+const BUNDLED_DATA = path.join(__dirname, '..', 'data');
+const DATA_DIR = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || BUNDLED_DATA;
+fs.mkdirSync(DATA_DIR, { recursive: true });
+if (path.resolve(DATA_DIR) !== path.resolve(BUNDLED_DATA) && !fs.existsSync(path.join(DATA_DIR, 'guilds.json')) && fs.existsSync(BUNDLED_DATA)) {
+  try { fs.cpSync(BUNDLED_DATA, DATA_DIR, { recursive: true }); console.error('[welcome] أول تشغيل على الـ Volume: نُسخت البيانات الموجودة إلى', DATA_DIR); } catch (e) { console.error('[welcome] seed-data', e.message); }
+}
 const BG_DIR = path.join(DATA_DIR, 'bg');
 fs.mkdirSync(BG_DIR, { recursive: true });
 
@@ -1009,6 +1015,8 @@ const client = new Client({
   partials: [Partials.GuildMember, Partials.User, Partials.Message, Partials.Channel, Partials.Reaction], // عشان تظهر مغادرة الأعضاء غير المخزّنين
 });
 client.setMaxListeners(0); // البوت فيه معالجات كثيرة للرسائل والتفاعلات (بدون تحذير MaxListeners)
+/* نظام التفعيل: لازم يُسجَّل قبل أي معالج — يحجب أحداث السيرفرات غير المفعّلة (modules/license.js) */
+const LIC = require('./modules/license')({ client, log, DATA_DIR });
 /* تحديث اللوحات بنفس الرسالة (!admin • !welcome): لازم يُسجَّل قبل أي معالج تفاعلات */
 const INPLACE = require('./modules/inplace')(client);
 /* الإعدادات العامة: لازم تُسجَّل قبل أي معالج رسائل (تحويل البيرفكس) — تعبّأ بقية التبعيات لاحقاً */
@@ -2743,6 +2751,7 @@ async function statsCommand(msg, server) {
 setInterval(() => {
   try {
     for (const g of client.guilds.cache.values()) for (const ch of g.channels.cache.values()) {
+      if (client.licensed?.(g.id) === false) break;
       if (!ch.isVoiceBased?.() || ch.id === g.afkChannelId) continue;
       for (const m of ch.members.values()) { if (m.user.bot) continue; ACT.voice(g.id, m.id, 1); bump(g.id, 'v'); if (!m.voice.deaf) ACH.onVoice(m.id); }
     }
@@ -2889,7 +2898,7 @@ async function lvCommandText(msg, cmd, L0) {
 setInterval(() => {
   try {
     for (const g of client.guilds.cache.values()) {
-      const c = db[g.id]; if (!c) continue; const L0 = lvCfg(get(g.id));
+      const c = db[g.id]; if (!c || client.licensed?.(g.id) === false) continue; const L0 = lvCfg(get(g.id));
       if (!L0.voice.on || !L0.voiceXp) continue;
       for (const ch of g.channels.cache.values()) {
         if (!ch.isVoiceBased?.()) continue;
