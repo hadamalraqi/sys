@@ -23,7 +23,7 @@ const fs = require('fs');
 const path = require('path');
 const EventEmitter = require('events');
 const {
-  Guild, Events, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, AttachmentBuilder, PermissionFlagsBits: P,
+  Guild, Events, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, AttachmentBuilder, PermissionFlagsBits: P,
 } = require('discord.js');
 
 const EPHEMERAL = 64;
@@ -224,6 +224,7 @@ module.exports = function initLicense({ client, log, DATA_DIR }) {
         const how = await sendOffer(msg.guild);
         return void msg.reply(how === 'dm' ? '📩 أرسلت لك رسالة التفعيل بالخاص.' : how === 'channel' ? '📩 أرسلت رسالة التفعيل هنا.' : '❌ ما قدرت أرسل لك. افتح الخاص وجرّب مرة ثانية.').catch(() => {});
       }
+      if ((c === '!servers' || c === '!سيرفرات') && isSupport(msg.author.id)) return void msg.reply({ ...panelBody(0), allowedMentions: { parse: [], repliedUser: false } }).catch(() => {});
       if (c === '!lic' && isSupport(msg.author.id)) return void (await supportCmd(msg, a));
     } catch (e) { log('license-msg', fmtErr(e)); }
   });
@@ -245,8 +246,38 @@ module.exports = function initLicense({ client, log, DATA_DIR }) {
       const lines = client.guilds.cache.map((g) => `${isActive(g.id) ? '🟢' : '🔴'} ${g.name} — \`${g.id}\``);
       return void msg.reply({ content: lines.join('\n').slice(0, 1900) || 'لا يوجد.', allowedMentions: { parse: [] } });
     }
-    return void msg.reply('`!lic grant <id> [أيام]` • `!lic revoke <id>` • `!lic info <id>` • `!lic list` • `!lic all`');
+    return void msg.reply('`!servers` لوحة السيرفرات • `!lic grant <id> [أيام]` • `!lic revoke <id>` • `!lic info <id>` • `!lic list` • `!lic all`');
   }
+
+  /* ───────────── لوحة الدعم: كل السيرفرات + تفعيل/إيقاف بزر (!servers) ───────────── */
+  const PAGE = 10;
+  const sortedGuilds = () => [...client.guilds.cache.values()].sort((a, b) => (isActive(a.id) - isActive(b.id)) || String(a.name).localeCompare(String(b.name)));
+  const statusText = (g) => {
+    const r = db.guilds[g.id] || {};
+    if (!isActive(g.id)) return '🔴 غير مفعّل';
+    if (FREE.has(g.id) || g.id === ordersGuildId) return '🟢 مفعّل (مجاني دائم)';
+    return `🟢 مفعّل${r.method ? ` • ${METHODS[r.method]?.label || r.method}` : ''}${r.until ? ` • ينتهي <t:${Math.floor(r.until / 1000)}:R>` : ''}`;
+  };
+  function panelBody(page = 0, sel = null) {
+    const all = sortedGuilds(), pages = Math.max(1, Math.ceil(all.length / PAGE));
+    page = Math.min(Math.max(0, page), pages - 1);
+    const list = all.slice(page * PAGE, (page + 1) * PAGE);
+    const e = new EmbedBuilder().setColor(0xe8642c).setTitle('🛰️ سيرفرات البوت')
+      .setDescription(list.map((g) => `${isActive(g.id) ? '🟢' : '🔴'} **${g.name}** — \`${g.id}\` • ${g.memberCount} عضو`).join('\n') || 'لا يوجد سيرفرات.')
+      .setFooter({ text: `صفحة ${page + 1}/${pages} • مفعّل ${all.filter((g) => isActive(g.id)).length} من ${all.length}` });
+    const comps = [];
+    if (list.length) comps.push(row(new StringSelectMenuBuilder().setCustomId(`lic:sel:${page}`).setPlaceholder('اختر سيرفر لتفعيله أو إيقافه…')
+      .addOptions(list.map((g) => ({ label: String(g.name).slice(0, 100) || g.id, value: g.id, description: `${isActive(g.id) ? 'مفعّل' : 'غير مفعّل'} • ${g.memberCount} عضو`, emoji: isActive(g.id) ? '🟢' : '🔴', default: g.id === sel })))));
+    const g = sel && client.guilds.cache.get(sel);
+    if (g) {
+      e.addFields({ name: 'المحدد', value: `**${g.name}** \`${g.id}\`\nالحالة: ${statusText(g)}\nالمالك: <@${g.ownerId}>` });
+      const locked = FREE.has(g.id) || g.id === ordersGuildId;
+      comps.push(row(btn(`lic:on:${g.id}:${page}`, 'تفعيل مجاني', ButtonStyle.Success, '✅').setDisabled(isActive(g.id)), btn(`lic:off:${g.id}:${page}`, 'إيقاف', ButtonStyle.Danger, '⛔').setDisabled(!isActive(g.id) || locked)));
+    }
+    comps.push(row(btn(`lic:pg:${page - 1}`, 'السابق', ButtonStyle.Secondary, '◀️').setDisabled(page <= 0), btn(`lic:pg:${page + 1}`, 'التالي', ButtonStyle.Secondary, '▶️').setDisabled(page >= pages - 1)));
+    return { embeds: [e], components: comps };
+  }
+  const mayAdmin = (i) => (SUPPORT.size ? isSupport(i.user.id) : !!i.memberPermissions?.has(P.ManageGuild));
 
   /* ───────────── الأزرار ───────────── */
   const mayAct = (i, gid) => {
@@ -257,10 +288,23 @@ module.exports = function initLicense({ client, log, DATA_DIR }) {
   const guildInfo = (gid) => { const g = client.guilds.cache.get(gid); return { id: gid, name: g?.name || db.guilds[gid]?.name || gid }; };
 
   bus.on(Events.InteractionCreate, async (i) => {
-    if (!i.isButton?.() || !i.customId?.startsWith('lic:')) return;
+    if (!i.customId?.startsWith?.('lic:') || !(i.isButton?.() || i.isStringSelectMenu?.())) return;
     try {
       const [, act, x, y] = i.customId.split(':');
       const deny = (t) => i.reply({ content: t, flags: EPHEMERAL }).catch(() => {});
+
+      /* ── لوحة الدعم (!servers) ── */
+      if (['sel', 'pg', 'on', 'off'].includes(act)) {
+        if (!mayAdmin(i)) return void deny('⛔ هذه اللوحة للدعم فقط.');
+        if (act === 'pg') return void i.update(panelBody(Number(x))).catch(() => {});
+        if (act === 'sel') return void i.update(panelBody(Number(x), i.values[0])).catch(() => {});
+        const g = client.guilds.cache.get(x); if (!g) return void deny('البوت مو موجود بهذا السيرفر.');
+        if (act === 'on') {
+          activate(g, i.user.id, { method: 'support' });
+          client.users.fetch(g.ownerId).then((u) => u.send({ embeds: [new EmbedBuilder().setColor(0x2ecc71).setTitle('🎉 تم تفعيل البوت').setDescription(`البوت الآن يعمل بسيرفر **${g.name}** بشكل طبيعي.`)] })).catch(() => {});
+        } else revoke(g.id, i.user.id);
+        return void i.update(panelBody(Number(y), g.id)).catch(() => {});
+      }
 
       /* ── من الدعم: قبول / رفض ── */
       if (act === 'ok' || act === 'rej') return void (await review(i, act, x));
