@@ -527,7 +527,7 @@ module.exports = function initCmd(ctx) {
     if (!mem || mem.user.bot) return void (await failR(msg, ':ic-cross: العضو غير موجود بالسيرفر أو هو بوت.'));
     const box = card({ title: `:ic-mail: رسالة من ${msg.guild.name}`, thumb: msg.guild.iconURL({ extension: 'png', size: 256 }) || undefined, lines: [text.slice(0, 3500)], footer: `المرسل <@${msg.author.id}> • @${msg.author.username}` });
     try { await mem.send({ components: [box], flags: V2, allowedMentions: { users: [msg.author.id] } }); await okR(msg); }
-    catch { await failR(msg, ':ic-cross: خاص العضو مغلق — ما قدرت أرسل له.'); }
+    catch (e) { await failR(msg, e.dmGuard ? ':ic-warn: ما أرسلت الرسالة: وصلنا حد الأمان للخاص، جرّب لاحقاً.' : ':ic-cross: خاص العضو مغلق — ما قدرت أرسل له.'); }
   };
 
   /* ── kiss ── */

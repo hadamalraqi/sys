@@ -177,18 +177,8 @@ module.exports = function initAchievements(D) {
     user(uid).pc = Date.now() + ms; save(); return 'ok';
   }
 
-  /* ───────────── إشعار الخاص عند اكتمال إنجاز (مع زر استلام) ───────────── */
+  /* ───────────── تتبّع الإنجازات المكتملة (بدون إشعار خاص — يستلمها العضو من !achievements) ───────────── */
   const lastChk = new Map(), lastDm = new Map();
-  async function notify(uid, defs) {
-    const usr = client.users.cache.get(uid) || await client.users.fetch(uid).catch(() => null);
-    if (!usr) return;
-    const sum = defs.reduce((a, d) => a + d.reward, 0);
-    const lines = defs.slice(0, 8).map((d) => `🎁 **${d.name}** — ${d.desc} • 🪙 +${lvNum(d.reward)}`).join('\n') + (defs.length > 8 ? `\n… و${defs.length - 8} إنجاز آخر` : '');
-    const box = new ContainerBuilder().setAccentColor(0xf5a623)
-      .addTextDisplayComponents(new TextDisplayBuilder().setContent(`## 🎉 ${defs.length > 1 ? 'اكتملت إنجازات جديدة' : 'اكتمل إنجاز جديد'}!\n${lines}\n\n💰 مجموع المكافآت: **+${lvNum(sum)}** 🪙\n-# اضغط الزر لاستلامها وإضافتها لنقاطك • تفاصيل أكثر: !achievements`))
-      .addActionRowComponents(new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`ach:dm:${uid}`).setLabel('استلام المكافأة').setStyle(ButtonStyle.Success)));
-    await usr.send({ components: [box], flags: V2 }).catch(() => {});        // الخاص مقفول؟ ما يهم، تلقاها بلوحة !achievements
-  }
   async function check(uid, force) {
     try {
       const now = Date.now(), u = db.users[uid];
@@ -201,7 +191,6 @@ module.exports = function initAchievements(D) {
       lastDm.set(uid, now);
       for (const s of fresh) u.nf[s.d.id] = now;
       save();
-      await notify(uid, fresh.map((s) => s.d));
     } catch (e) { log('ach-check', e.message); }
   }
 

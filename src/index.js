@@ -31,6 +31,7 @@ console.log(`[storage] المجلد: ${DATA_DIR} • Volume: ${process.env.RAILW
 if (path.resolve(DATA_DIR) !== path.resolve(BUNDLED_DATA) && !fs.existsSync(path.join(DATA_DIR, 'guilds.json')) && fs.existsSync(BUNDLED_DATA)) {
   try { fs.cpSync(BUNDLED_DATA, DATA_DIR, { recursive: true }); console.error('[welcome] أول تشغيل على الـ Volume: نُسخت البيانات الموجودة إلى', DATA_DIR); } catch (e) { console.error('[welcome] seed-data', e.message); }
 }
+require('./modules/dmguard')({ DATA_DIR, log: (...a) => console.error('[welcome]', ...a) }); // حدود أمان للرسائل الخاصة
 const BG_DIR = path.join(DATA_DIR, 'bg');
 fs.mkdirSync(BG_DIR, { recursive: true });
 
@@ -323,16 +324,6 @@ function textPayload(c, m, file, inv) {
   }
   return { content: text, files: file ? [file] : [], rawEmoji: true };
 }
-async function sendDM(member, c, buf, inv) {
-  if (c.dmMode === 'off' || member.user.bot) return;
-  const text = fmt(c.dmMessage, member, inv);
-  const f = () => new AttachmentBuilder(buf, { name: 'welcome.png' });
-  let payload;
-  if (c.dmMode === 'text' || !buf) payload = { content: text };
-  else if (c.dmMode === 'image') payload = { files: [f()] };
-  else payload = { content: text, files: [f()] };
-  await member.send({ ...payload, rawEmoji: true, allowedMentions: { parse: [] } }).catch(() => {}); // الخاص مغلق → تخطي بصمت
-}
 async function sendWelcome(member, test = false) {
   const g = member.guild, c = get(g.id);
   const now = Date.now();
@@ -340,7 +331,6 @@ async function sendWelcome(member, test = false) {
   if (!test) arr.push(now);
   joins.set(g.id, arr);
   const rapid = arr.length >= RAPID_JOINS || waiting.length > 3 || isOverloaded(); // دخول سريع/ضغط → نص فقط
-  const heavy = arr.length >= HEAVY_JOINS;  // ضغط عالي: بدون رسائل خاص
   const raid = arr.length >= RAID_JOINS;    // هجوم دخول: بدون رسالة ترحيب (الرتبة تبقى شغالة)
 
   let inv = null; // الداعي (محاولة، يحتاج صلاحية Manage Server)
@@ -360,10 +350,9 @@ async function sendWelcome(member, test = false) {
 
   const tCh = await pick(g, c.textChannel);
   const iCh = c.imageChannel ? await pick(g, c.imageChannel) : tCh;
-  const dmImg = c.dmMode === 'image' || c.dmMode === 'image_text';
 
   let buf = null, file = null;
-  if ((c.mode !== 'text' || dmImg) && !rapid) {
+  if (c.mode !== 'text' && !rapid) {
     try {
       buf = await enqueue(() => timeout(render(c, g.id, member.user), 8000));
       file = new AttachmentBuilder(buf, { name: 'welcome.png' });
@@ -384,7 +373,7 @@ async function sendWelcome(member, test = false) {
       await sendI(); await sendT();
     } catch (e) { log('send', e.message); }
   };
-  await Promise.allSettled([sendChannels(), heavy ? null : sendDM(member, c, buf, inv)]);
+  await sendChannels(); // رسالة الترحيب بالخاص متوقفة: ديسكورد يعتبرها سبام
 }
 
 /* ───────────── لوحة التحكم ───────────── */
@@ -1172,11 +1161,11 @@ client.on(Events.InteractionCreate, async (i) => {
       if (v === 'avatar' || v === 'name') { await i.deferReply({ flags: EPHEMERAL }); return void i.editReply(await panelPayload(i.guild, i.user, v, 10)); }
       if (v === 'toggle') { c.enabled = !c.enabled; save(); return void i.reply({ content: `:ic-check: الترحيب الآن **${c.enabled ? 'مفعّل' : 'معطّل'}**.`, flags: EPHEMERAL }); }
       if (v === 'showname') { c.showName = !c.showName; save(); return void i.reply({ content: `:ic-check: اسم المستخدم بالصورة الآن **${c.showName ? 'ظاهر' : 'مخفي'}**.`, flags: EPHEMERAL }); }
+      if (v === 'dm') return void i.reply({ content: ':ic-noentry: رسالة الترحيب بالخاص متوقفة حتى ما ينحظر البوت من ديسكورد.', flags: EPHEMERAL });
       if (CHOICES[v]) {
         const ch = CHOICES[v];
         const comps = [row(new StringSelectMenuBuilder().setCustomId(`w:set:${v}`)
           .setPlaceholder(ch.ph).addOptions(ch.opts.map(([value, label]) => ({ value, label, default: c[ch.key] === value }))))];
-        if (v === 'dm') comps.push(row(new ButtonBuilder().setCustomId('w:dmtext').setLabel('تعديل نص رسالة الخاص').setStyle(ButtonStyle.Primary)));
         return void i.reply({ flags: EPHEMERAL, components: comps });
       }
       if (v === 'message') {
@@ -2556,10 +2545,8 @@ async function lvGain(member, type, amount, srcCh) {
   if (!o.on) return;
   const payload = await lvBuild(member, type, o, old, nu.level, u[type[0]]);
   try {
-    if (o.dm) await member.send(payload).catch(() => {});
     const ch = o.ch ? await member.guild.channels.fetch(o.ch).catch(() => null) : (type === 'text' ? lvLast.get(member.id + gid) : member.guild.systemChannel);
-    if (ch?.isTextBased?.() && !o.dm) await ch.send(payload);
-    else if (ch?.isTextBased?.() && o.dm && o.ch) await ch.send(payload);
+    if (ch?.isTextBased?.()) await ch.send(payload); // إشعار اللفل بالروم فقط
   } catch (e) { log('lvl', e.message); }
 }
 const lvLast = new Map(); // آخر روم كتب فيه العضو (حتى نرسل فيه إذا ما انحدد روم)
@@ -2931,7 +2918,7 @@ const lvOn = (b) => (b ? ':ic-check: مفعّل' : ':ic-noentry: معطّل');
 const lvFmtName = (o) => LV_FMT[o.fmt] || LV_FMT.image;
 const lvBtn = (id, label, st = ButtonStyle.Secondary) => new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(st);
 function lvHome(c, note = '') {
-  const L0 = lvCfg(c), sec = (t, icon) => `${icon} **اللفل ${LV_T[t]}** — ${lvOn(L0[t].on)}\n-# الشكل: ${lvFmtName(L0[t])} • الروم: ${L0[t].ch ? `<#${L0[t].ch}>` : (t === 'text' ? 'نفس روم الكتابة' : 'روم النظام')} • الخاص: ${L0[t].dm ? 'نعم' : 'لا'} • رتب: \`${L0.rw[t].length}\``.replaceAll('\n', '\n');
+  const L0 = lvCfg(c), sec = (t, icon) => `${icon} **اللفل ${LV_T[t]}** — ${lvOn(L0[t].on)}\n-# الشكل: ${lvFmtName(L0[t])} • الروم: ${L0[t].ch ? `<#${L0[t].ch}>` : (t === 'text' ? 'نفس روم الكتابة' : 'روم النظام')} •  رتب: \`${L0.rw[t].length}\``.replaceAll('\n', '\n');
   return lvBox({
     title: ':ic-star: نظام اللفل', note,
     lines: [sec('text', ':ic-chat:'), sec('voice', ':ic-mic:'), '',
@@ -2981,12 +2968,12 @@ function lvSec(c, t, note = '') {
   const o = lvCfg(c)[t], img = (o.fmt || 'image') === 'image';
   return lvBox({
     color: LV_CLR[t], title: `${t === 'text' ? ':ic-chat:' : ':ic-mic:'} اللفل ${LV_T[t]}`, note,
-    lines: [`**الحالة:** ${lvOn(o.on)}`, `**روم الإرسال:** ${o.ch ? `<#${o.ch}>` : (t === 'text' ? 'نفس الروم اللي كتب فيه' : 'روم النظام')}`, `**الإرسال بالخاص:** ${o.dm ? ':ic-check: مفعّل' : ':ic-noentry: معطّل'}`,
+    lines: [`**الحالة:** ${lvOn(o.on)}`, `**روم الإرسال:** ${o.ch ? `<#${o.ch}>` : (t === 'text' ? 'نفس الروم اللي كتب فيه' : 'روم النظام')}`, `**الإرسال بالخاص:** :ic-noentry: متوقف لحماية البوت`,
       `**الشكل:** ${lvFmtName(o)}`, '',
       img ? '-# الشكل «صورة ثابتة» جاهزة (المستوى القديم ➜ الجديد + صورة العضو) — الرسالة المخصصة تُستعمل فقط إذا غيّرت الشكل أو فشل رسم الصورة.'
         : `**الرسالة:**\n${trunc(o.msg, 500).split('\n').map((l) => '> ' + l).join('\n')}\n-# المتغيرات: ${LV_VARS}`],
     rows: [row(new ChannelSelectMenuBuilder().setCustomId(`w:lv:ch:${t}`).setPlaceholder('تعيين روم الإرسال').setChannelTypes(txtTypes)),
-      row(toggleBtn(`w:lv:tog:${t}`, o.on), lvBtn(`w:lv:dm:${t}`, o.dm ? 'الخاص: تعطيل' : 'الخاص: تفعيل', o.dm ? ButtonStyle.Danger : ButtonStyle.Success),
+      row(toggleBtn(`w:lv:tog:${t}`, o.on), lvBtn(`w:lv:dm:${t}`, 'الخاص: متوقف').setDisabled(true),
         lvBtn(`w:lv:edit:${t}`, ':ic-pencil: تعيين الرسالة', ButtonStyle.Primary), lvBtn(`w:lv:auto:${t}`, 'روم تلقائي'), lvBack()),
       row(lvBtn(`w:lv:test:${t}`, ':ic-flask: تجربة الشكل', ButtonStyle.Success)),
       row(new StringSelectMenuBuilder().setCustomId(`w:lv:fmt:${t}`).setPlaceholder('شكل الرسالة').addOptions(Object.entries(LV_FMT).map(([value, label]) => ({ value, label, default: (o.fmt || 'image') === value }))))],
@@ -3147,7 +3134,7 @@ function catLines(key, c, g) {
   if (key === 'cat_welcome') return [
     `${stOn(c.enabled)} **الترحيب** — ${c.enabled ? 'مفعّل' : 'معطّل'} • ${L.mode[c.mode]}`,
     `:ic-hash: **القناة** — ${chMention(c.textChannel)}`,
-    `${stOn(c.leaveOn)} **المغادرة** — ${c.leaveOn ? 'مفعّلة' : 'معطّلة'} • :ic-mail: **الخاص** — ${L.dm[c.dmMode]}`,
+    `${stOn(c.leaveOn)} **المغادرة** — ${c.leaveOn ? 'مفعّلة' : 'معطّلة'} • :ic-mail: **الخاص** — متوقف لحماية البوت`,
   ];
   if (key === 'cat_protect') {
     const pr = PROT?.status(g);
@@ -3239,7 +3226,7 @@ function adminPanel(guild) {
 /* معاينة صورة الترحيب الحالية داخل لوحة !welcome: نفس الرسم الحقيقي (خلفية + أفتار + اسم) بصورة الشخص اللي فتح اللوحة */
 async function welcomePreviewFile(guild, user) {
   const c = get(guild.id);
-  const needImg = c.mode !== 'text' || c.dmMode === 'image' || c.dmMode === 'image_text';
+  const needImg = c.mode !== 'text';
   if (!needImg) return null;
   try {
     const buf = await timeout(enqueue(() => render(c, guild.id, user || client.user, 1000)), 2200); // أقل من 3 ثواني (مهلة التفاعل)
