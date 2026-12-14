@@ -20,6 +20,14 @@ const EPHEMERAL = 64;
 const BUNDLED_DATA = path.join(__dirname, '..', 'data');
 const DATA_DIR = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || BUNDLED_DATA;
 fs.mkdirSync(DATA_DIR, { recursive: true });
+/* PostgreSQL: استرجاع البيانات قبل ما تقرأها أي وحدة (لو فشل الاتصال يتوقف البوت حتى ما تنكتب بيانات فارغة فوق المحفوظة) */
+const PGS = require('./modules/pgstore');
+if (PGS.urlOf()) {
+  try {
+    require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'modules', 'pgstore.js'), DATA_DIR, path.resolve(DATA_DIR) !== path.resolve(BUNDLED_DATA) ? '1' : '0'], { stdio: 'inherit', timeout: 180000 });
+  } catch { console.error('[storage] تعذّر استرجاع البيانات من PostgreSQL — تأكد من DATABASE_URL'); process.exit(1); }
+}
+console.log(`[storage] المجلد: ${DATA_DIR} • Volume: ${process.env.RAILWAY_VOLUME_MOUNT_PATH ? 'نعم' : 'لا'} • PostgreSQL: ${PGS.urlOf() ? 'نعم' : 'لا'}`);
 if (path.resolve(DATA_DIR) !== path.resolve(BUNDLED_DATA) && !fs.existsSync(path.join(DATA_DIR, 'guilds.json')) && fs.existsSync(BUNDLED_DATA)) {
   try { fs.cpSync(BUNDLED_DATA, DATA_DIR, { recursive: true }); console.error('[welcome] أول تشغيل على الـ Volume: نُسخت البيانات الموجودة إلى', DATA_DIR); } catch (e) { console.error('[welcome] seed-data', e.message); }
 }
@@ -1015,8 +1023,6 @@ const client = new Client({
   partials: [Partials.GuildMember, Partials.User, Partials.Message, Partials.Channel, Partials.Reaction], // عشان تظهر مغادرة الأعضاء غير المخزّنين
 });
 client.setMaxListeners(0); // البوت فيه معالجات كثيرة للرسائل والتفاعلات (بدون تحذير MaxListeners)
-/* نظام التفعيل: لازم يُسجَّل قبل أي معالج — يحجب أحداث السيرفرات غير المفعّلة (modules/license.js) */
-const LIC = require('./modules/license')({ client, log, DATA_DIR });
 /* تحديث اللوحات بنفس الرسالة (!admin • !welcome): لازم يُسجَّل قبل أي معالج تفاعلات */
 const INPLACE = require('./modules/inplace')(client);
 /* الإعدادات العامة: لازم تُسجَّل قبل أي معالج رسائل (تحويل البيرفكس) — تعبّأ بقية التبعيات لاحقاً */
@@ -2751,7 +2757,6 @@ async function statsCommand(msg, server) {
 setInterval(() => {
   try {
     for (const g of client.guilds.cache.values()) for (const ch of g.channels.cache.values()) {
-      if (client.licensed?.(g.id) === false) break;
       if (!ch.isVoiceBased?.() || ch.id === g.afkChannelId) continue;
       for (const m of ch.members.values()) { if (m.user.bot) continue; ACT.voice(g.id, m.id, 1); bump(g.id, 'v'); if (!m.voice.deaf) ACH.onVoice(m.id); }
     }
@@ -2898,7 +2903,7 @@ async function lvCommandText(msg, cmd, L0) {
 setInterval(() => {
   try {
     for (const g of client.guilds.cache.values()) {
-      const c = db[g.id]; if (!c || client.licensed?.(g.id) === false) continue; const L0 = lvCfg(get(g.id));
+      const c = db[g.id]; if (!c) continue; const L0 = lvCfg(get(g.id));
       if (!L0.voice.on || !L0.voiceXp) continue;
       for (const ch of g.channels.cache.values()) {
         if (!ch.isVoiceBased?.()) continue;
@@ -3307,4 +3312,12 @@ require('./modules/janitor')({ client, DATA_DIR, log, purge: purgeGuild }); // �
 SLASH.panel('welcome', 'لوحة الترحيب والإعدادات (للمشرفين)', (msg) => openMainPanel(msg, '!welcome'));
 SLASH.panel('admin', 'لوحة الأدمن الكاملة (لصاحب السيرفر والموثوقين)', (msg) => openMainPanel(msg, '!admin'));
 SLASH.panel('colors', 'لوحة رتب الألوان (للمشرفين)', (msg) => openColors(msg));
+/* حفظ البيانات: مزامنة مع PostgreSQL + حفظ أخير عند إيقاف/إعادة نشر Railway */
+const flushStore = PGS.urlOf() ? PGS.startSync(DATA_DIR, log) : null;
+let stopping = false;
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => {
+  if (stopping) return; stopping = true;
+  setTimeout(() => process.exit(0), 9000).unref();
+  setTimeout(async () => { if (flushStore) await flushStore(); process.exit(0); }, 1500); // مهلة حتى تنكتب الملفات المؤجلة
+});
 client.login(process.env.TOKEN);
