@@ -19,7 +19,7 @@ const {
 } = require('discord.js');
 const ctx = require('./actorctx');
 
-module.exports = function initRoleLock({ client, log, trust, DATA_DIR, slash }) {
+module.exports = function initRoleLock({ client, log, trust, DATA_DIR, slash, langOf }) {
   const FILE = path.join(DATA_DIR, 'rolelock.json');
   const EPH = MessageFlags.Ephemeral, V2 = MessageFlags.IsComponentsV2;
   const COLOR = 0xffffff, RED = 0x3a3a3a, GREEN = 0xffffff;
@@ -388,7 +388,7 @@ module.exports = function initRoleLock({ client, log, trust, DATA_DIR, slash }) 
   }
   async function sendLog(g, grp, box) {
     const ch = grp.log && g.channels.cache.get(grp.log);
-    if (ch?.isTextBased?.()) await ch.send(pay(box)).catch((e) => log('rolelock-log', e.message));
+    if (ch?.isTextBased?.()) await ch.send(pay(require('./loglang')(box, langOf(g.id)))).catch((e) => log('rolelock-log', e.message));
   }
   const when = () => `<t:${Math.floor(Date.now() / 1000)}:F> • <t:${Math.floor(Date.now() / 1000)}:R>`;
   const warned = new Map();

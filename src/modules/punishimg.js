@@ -52,7 +52,7 @@ function wrap(ctx, text, maxW, maxLines) {
   if (out.length > maxLines) { out.length = maxLines; out[maxLines - 1] = out[maxLines - 1].replace(/.{0,2}$/, '…'); }
   return out.map((l) => { while (l.length > 1 && ctx.measureText(l).width > maxW) l = l.slice(0, -2) + '…'; return l; });
 }
-const rel = (t) => { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); if (s < 60) return 'الآن'; const m = Math.floor(s / 60); if (m < 60) return `قبل ${m} د`; const h = Math.floor(m / 60); return h < 24 ? `قبل ${h} س` : `قبل ${Math.floor(h / 24)} ي`; };
+const rel = (t, en) => { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); if (s < 60) return en ? 'now' : 'الآن'; const m = Math.floor(s / 60); if (m < 60) return en ? `${m}m ago` : `قبل ${m} د`; const h = Math.floor(m / 60); if (h < 24) return en ? `${h}h ago` : `قبل ${h} س`; return en ? `${Math.floor(h / 24)}d ago` : `قبل ${Math.floor(h / 24)} ي`; };
 const rtl = (ctx) => { try { ctx.direction = 'rtl'; } catch { /* */ } };
 const hex = (c) => '#' + (c >>> 0).toString(16).padStart(6, '0');
 /* شريط علوي ملوّن بلون العقوبة + حبة (pill) معبّأة */
@@ -69,7 +69,7 @@ function pill(ctx, x, y, text, accent) {
 
 /* ───── آخر الرسائل: خط زمني ينتهي بالعقوبة ───── */
 // opts: { user:{username,avatarURL}, label, dur, color:number, msgs:[{c,x,t}] }
-async function textProof({ user, label, dur, color, msgs }) {
+async function textProof({ user, label, dur, color, msgs, en }) {
   initFonts();
   const accent = '#ffffff'; // أسود وأبيض
   const W = 900, P = 28, HEAD = 112, GAP = 18;
@@ -86,7 +86,7 @@ async function textProof({ user, label, dur, color, msgs }) {
   circ(ctx, await avatar(user.avatarURL), W - P - 20 - 36, P + HEAD / 2, 72, user.username);
   ctx.textAlign = 'right';
   ctx.fillStyle = C.text; ctx.font = `30px ${FB}`; ctx.fillText(String(user.username).slice(0, 26), W - P - 20 - 84, P + HEAD / 2 - 2);
-  ctx.fillStyle = C.dim; ctx.font = `19px ${FM}`; ctx.fillText('نشاطه الأخير قبل العقوبة', W - P - 20 - 84, P + HEAD / 2 + 28);
+  ctx.fillStyle = C.dim; ctx.font = `19px ${FM}`; ctx.fillText(en ? 'Recent activity before punishment' : 'نشاطه الأخير قبل العقوبة', W - P - 20 - 84, P + HEAD / 2 + 28);
   pill(ctx, P + 28, P + HEAD / 2 - 20, label, accent);
   // الخط الزمني
   let y = P + HEAD + 24;
@@ -101,15 +101,15 @@ async function textProof({ user, label, dur, color, msgs }) {
     ctx.fillStyle = C.text; ctx.font = `22px ${FM}`;
     o.it.lines.forEach((l, k) => ctx.fillText(l, bR - 18, o.y + 14 + 22 + 24 + k * 30 - 6));
     ctx.beginPath(); ctx.arc(lineX, o.y + 24, 8, 0, Math.PI * 2); ctx.fillStyle = C.bg; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#777777'; ctx.stroke();
-    ctx.textAlign = 'right'; ctx.fillStyle = C.dim; ctx.font = `17px ${FM}`; ctx.fillText(rel(o.it.m.t), bL - 16, o.y + 30);
+    ctx.textAlign = 'right'; ctx.fillStyle = C.dim; ctx.font = `17px ${FM}`; ctx.fillText(rel(o.it.m.t, en), bL - 16, o.y + 30);
   }
   // عقدة العقوبة
   ctx.fillStyle = accent + '22'; rr(ctx, bL, finY, BW, FIN - 8, 16); ctx.fill(); ctx.strokeStyle = accent; ctx.lineWidth = 2; ctx.stroke();
   ctx.textAlign = 'right'; ctx.fillStyle = accent; ctx.font = `30px ${FB}`; ctx.fillText(label, bR - 18, finY + 40);
-  ctx.fillStyle = C.dim; ctx.font = `19px ${FM}`; ctx.fillText(dur ? `المدة: ${dur}` : 'بدون مدة', bR - 18, finY + 68);
+  ctx.fillStyle = C.dim; ctx.font = `19px ${FM}`; ctx.fillText(dur ? `${en ? 'Duration' : 'المدة'}: ${dur}` : (en ? 'No duration' : 'بدون مدة'), bR - 18, finY + 68);
   ctx.beginPath(); ctx.arc(lineX, finY + 30, 20, 0, Math.PI * 2); ctx.fillStyle = accent + '44'; ctx.fill();
   ctx.beginPath(); ctx.arc(lineX, finY + 30, 11, 0, Math.PI * 2); ctx.fillStyle = accent; ctx.fill();
-  ctx.fillStyle = C.dim; ctx.font = `17px ${FM}`; ctx.fillText('الآن', bL - 16, finY + 36);
+  ctx.fillStyle = C.dim; ctx.font = `17px ${FM}`; ctx.fillText(en ? 'now' : 'الآن', bL - 16, finY + 36);
   return cv.encode('jpeg', 85);
 }
 
@@ -134,7 +134,7 @@ function icoDeaf(ctx, x, y, col) {
   ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(3, 3); ctx.lineTo(26, 26); ctx.stroke(); ctx.restore();
 }
 // opts: { channelName, label, dur, kind:'vmute'|'vdeaf', target:{id}, members:[{id,name,avatarURL}] }
-async function voiceProof({ channelName, label, dur, kind, target, members }) {
+async function voiceProof({ channelName, label, dur, kind, target, members, en }) {
   initFonts();
   const list = [...members].sort((a, b) => (b.id === target.id) - (a.id === target.id));
   const MAX = 10, shown = list.slice(0, MAX), more = list.length - shown.length;
@@ -147,7 +147,7 @@ async function voiceProof({ channelName, label, dur, kind, target, members }) {
   icoSpeaker(ctx, P, HEAD / 2 - 14, GREEN);
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#b3b3b3'; ctx.font = `34px ${FB}`; ctx.fillText(String(channelName).slice(0, 26), P + 48, HEAD / 2 + 12);
-  ctx.textAlign = 'right'; ctx.fillStyle = GREEN; ctx.font = `28px ${FB}`; ctx.fillText(`${list.length} 👥`.replace(' 👥', ' عضو'), W - P, HEAD / 2 + 10);
+  ctx.textAlign = 'right'; ctx.fillStyle = GREEN; ctx.font = `28px ${FB}`; ctx.fillText(`${list.length} 👥`.replace(' 👥', en ? ' members' : ' عضو'), W - P, HEAD / 2 + 10);
   ctx.fillStyle = '#2a2a2a'; ctx.fillRect(P, HEAD - 2, W - P * 2, 2);
   const imgs = await Promise.all(shown.map((m) => avatar(m.avatarURL)));
   shown.forEach((m, k) => {
@@ -166,7 +166,7 @@ async function voiceProof({ channelName, label, dur, kind, target, members }) {
       if (dur) { ctx.textAlign = 'right'; ctx.fillStyle = '#999999'; ctx.font = `18px ${FM}`; ctx.fillText(dur, W - P - 44, cy + 6); }
     }
   });
-  if (more > 0) { ctx.fillStyle = '#888888'; ctx.font = `20px ${FM}`; ctx.textAlign = 'center'; ctx.fillText(`+${more} أعضاء آخرين`, W / 2, H - 24); }
+  if (more > 0) { ctx.fillStyle = '#888888'; ctx.font = `20px ${FM}`; ctx.textAlign = 'center'; ctx.fillText(en ? `+${more} more members` : `+${more} أعضاء آخرين`, W / 2, H - 24); }
   return cv.encode('jpeg', 88);
 }
 

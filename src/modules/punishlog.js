@@ -16,7 +16,7 @@ const {
   PermissionFlagsBits: P, ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, SeparatorSpacingSize,
 } = require('discord.js');
 
-module.exports = function initPunishLog({ client, log, trust, DATA_DIR }) {
+module.exports = function initPunishLog({ client, log, trust, DATA_DIR, langOf }) {
   const FILE = path.join(DATA_DIR, 'punishlog.json');
   const EPH = MessageFlags.Ephemeral, V2 = MessageFlags.IsComponentsV2;
   const NOPING = { parse: [], repliedUser: false };
@@ -47,6 +47,8 @@ module.exports = function initPunishLog({ client, log, trust, DATA_DIR }) {
   };
   const VOICE_IMG = new Set(['vmute', 'vdeaf']);
   const AR_LABEL = { ban: 'باند', tempban: 'باند مؤقت', softban: 'سوفت باند', kick: 'طرد', warn: 'تحذير', mute: 'ميوت كتابي', timeout: 'تايم اوت', prison: 'سجن', vmute: 'ميوت صوتي', vdeaf: 'دفن صوتي' };
+  const EN_TYPE = { ban: 'Ban', tempban: 'Temporary Ban', softban: 'Softban', kick: 'Kick', warn: 'Warning', mute: 'Text Mute', vmute: 'Voice Mute', vdeaf: 'Voice Deafen', timeout: 'Timeout', prison: 'Prison', down: 'Permissions Removed', undown: 'Permissions Restored' };
+  const isEn = (gid) => !!gid && langOf(gid) === 'en';
   let IMG = null;
   try { IMG = require('./punishimg'); } catch (e) { log('punishlog', `الصور معطّلة (canvas): ${e.message}`); }
   const anyTextImg = (c) => Object.entries(c.img || {}).some(([k, v]) => v && !VOICE_IMG.has(k));
@@ -68,10 +70,10 @@ module.exports = function initPunishLog({ client, log, trust, DATA_DIR }) {
   /* ───────── أدوات ───────── */
   const trunc = (s, n) => { s = String(s ?? ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
   const oneLine = (s, n) => trunc(String(s || '').replace(/\s+/g, ' ').replace(/`/g, "'").trim(), n);
-  function human(ms) {
-    if (!ms) return 'بدون مدة';
+  function human(ms, en) {
+    if (!ms) return en ? 'No duration' : 'بدون مدة';
     const s = Math.round(ms / 1000), d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
-    return [d && `${d} يوم`, h && `${h} ساعة`, m && `${m} دقيقة`, (!d && !h && !m && x) && `${x} ثانية`].filter(Boolean).join(' و ') || '1 ثانية';
+    return [d && `${d} ${en ? 'd' : 'يوم'}`, h && `${h} ${en ? 'h' : 'ساعة'}`, m && `${m} ${en ? 'min' : 'دقيقة'}`, (!d && !h && !m && x) && `${x} ${en ? 's' : 'ثانية'}`].filter(Boolean).join(en ? ' ' : ' و ') || (en ? '1 s' : '1 ثانية');
   }
   const btn = (id, label, style = ButtonStyle.Secondary, dis = false) => new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style).setDisabled(!!dis);
   const row = (...c) => new ActionRowBuilder().addComponents(...c);
@@ -114,26 +116,26 @@ module.exports = function initPunishLog({ client, log, trust, DATA_DIR }) {
   /* ───────── بناء الرسالة ───────── */
   const fill = (tpl, v) => String(tpl).replace(/\{(type|member|admin|time|reason)\}/g, (_, k) => v[k]);
   function build(c, { type, user, by, reason, dur, gid, hasImg }) {
-    const cat = CAT_OF[type] || 'warn';
+    const cat = CAT_OF[type] || 'warn', en = isEn(gid);
     const v = {
-      type: TYPE_NAME[type] || type,
+      type: (en ? EN_TYPE : TYPE_NAME)[type] || type,
       member: `<@${user.id}> \`${oneLine(user.username || user.tag || user.id, 40)}\``,
       admin: `<@${by}>`,
-      time: human(dur),
-      reason: oneLine(reason, 300) || 'بدون سبب',
+      time: human(dur, en),
+      reason: oneLine(reason, 300) || (en ? 'No reason' : 'بدون سبب'),
     };
     const proof = c.proof && gid && !hasImg ? proofLines(gid, user.id) : [];
     if (c.mode === 'text') {
-      let body = fill(c.tpl || DEFAULT_TPL, v);
-      if (proof.length) body += `\n**آخر ${proof.length} رسائل للعضو:**\n${proof.join('\n')}`;
+      let body = fill(c.tpl && c.tpl !== DEFAULT_TPL ? c.tpl : (en ? DEFAULT_TPL.replace('بواسطة', 'By') : DEFAULT_TPL), v);
+      if (proof.length) body += `\n**${en ? `Member's last ${proof.length} messages` : `آخر ${proof.length} رسائل للعضو`}:**\n${proof.join('\n')}`;
       return { content: trunc(body, 1990), allowedMentions: NOPING };
     }
     const e = new EmbedBuilder().setColor(CAT_COLOR[cat] || ACCENT).setTitle(`${CATS[cat]?.[0] || '📌'} ${v.type}`)
       .setDescription(`${v.member}\n\n> ${v.reason}`)
-      .addFields({ name: 'المشرف', value: v.admin, inline: true }, { name: 'المدة', value: v.time, inline: true })
+      .addFields({ name: en ? 'Moderator' : 'المشرف', value: v.admin, inline: true }, { name: en ? 'Duration' : 'المدة', value: v.time, inline: true })
       .setFooter({ text: `ID: ${user.id}` }).setTimestamp();
     try { const a = user.displayAvatarURL?.({ extension: 'png', size: 128 }); if (a) e.setThumbnail(a); } catch { /* */ }
-    if (proof.length) e.addFields({ name: `آخر ${proof.length} رسائل`, value: trunc(proof.join('\n'), 1020) });
+    if (proof.length) e.addFields({ name: en ? `Last ${proof.length} messages` : `آخر ${proof.length} رسائل`, value: trunc(proof.join('\n'), 1020) });
     return { embeds: [e], allowedMentions: NOPING };
   }
 
@@ -148,11 +150,11 @@ module.exports = function initPunishLog({ client, log, trust, DATA_DIR }) {
         const vc = sample ? null : mem?.voice?.channel;
         if (!vc) return null;
         const members = [...vc.members.values()].map((m) => ({ id: m.id, name: m.displayName || m.user.username, avatarURL: av(m.user) }));
-        return await IMG.voiceProof({ kind: key, color: CAT_COLOR[CAT_OF[type]] || ACCENT, channelName: vc.name, label: AR_LABEL[type], dur: dur ? human(dur) : '', target: { id: uid }, members });
+        return await IMG.voiceProof({ en: isEn(g.id), kind: key, color: CAT_COLOR[CAT_OF[type]] || ACCENT, channelName: vc.name, label: (isEn(g.id) ? EN_TYPE : AR_LABEL)[type], dur: dur ? human(dur, isEn(g.id)) : '', target: { id: uid }, members });
       }
       const msgs = sample ? sample : (RECENT.get(`${g.id}:${uid}`) || []);
       if (!msgs.length) return null;
-      return await IMG.textProof({ color: CAT_COLOR[CAT_OF[type]] || ACCENT, user: { username: user.username || user.id, avatarURL: av(user) }, label: AR_LABEL[type], dur: dur ? human(dur) : '', msgs });
+      return await IMG.textProof({ color: CAT_COLOR[CAT_OF[type]] || ACCENT, user: { username: user.username || user.id, avatarURL: av(user) }, label: (isEn(g.id) ? EN_TYPE : AR_LABEL)[type], dur: dur ? human(dur, isEn(g.id)) : '', msgs, en: isEn(g.id) });
     } catch (e) { log('punishlog-img', e.message); return null; }
   }
   function attach(msg, buf) {

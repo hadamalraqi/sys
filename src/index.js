@@ -695,13 +695,14 @@ function logsPanel(c, note = '') {
     ],
   };
 }
+const logLang = require('./modules/loglang'); // اللوقات تتبع لغة البوت
 async function sendLog(g, key, box, files) {
   const c = get(g.id);
   if (!c.logs.on[key] || !c.logs.ch[key]) return;
   const ch = g.channels.cache.get(c.logs.ch[key]) || await g.channels.fetch(c.logs.ch[key]).catch((e) => (e.code === 10003 ? 'gone' : null));
   if (ch === 'gone') { delete c.logs.ch[key]; c.logs.on[key] = false; save(); return; } // إصلاح تلقائي
   if (!ch) return;
-  await ch.send({ components: [box], flags: MessageFlags.IsComponentsV2, files: files || [], allowedMentions: { parse: [] } }).catch((e) => log('logsend', e.message));
+  await ch.send({ components: [logLang(box, GS.langOf(g.id))], flags: MessageFlags.IsComponentsV2, files: files || [], allowedMentions: { parse: [] } }).catch((e) => log('logsend', e.message));
 }
 async function auditFind(g, type, targetId, wait = true) {
   if (!g.members.me?.permissions.has(P.ViewAuditLog)) return null;
@@ -1677,7 +1678,7 @@ client.on(Events.MessageBulkDelete, async (msgs, channel) => {
     });
     let files = [];
     if (items.length) {
-      const r = BL.record({ g, channel, byText: by.replace(/<@!?(\d+)>/g, '$1').replace(/`/g, ''), items });
+      const r = BL.record({ g, channel, byText: by.replace(/<@!?(\d+)>/g, '$1').replace(/`/g, ''), items, lang: GS.langOf(g.id) });
       box.addFileComponents(r.file).addActionRowComponents(r.row);
       files = [r.att];
     }
@@ -3247,8 +3248,8 @@ PROT = require('./modules/protection')({
 });
 RX = require('./modules/reactions')({ client, log, get, save, raw: (gid) => db[gid] });
 RC = require('./modules/colors')({ client, log, raw: (gid) => db[gid], save, DATA_DIR, fetchBuf, enqueue });
-RL = require('./modules/rolelock')({ client, log, trust: TRUST, DATA_DIR, slash: SLASH }); // الرتب المحمية (!col / !mcol)
-PLG = require('./modules/punishlog')({ client, log, trust: TRUST, DATA_DIR });   // توثيق العقوبات (!admin ← توثيق العقوبات)
+RL = require('./modules/rolelock')({ client, log, trust: TRUST, DATA_DIR, slash: SLASH, langOf: GS.langOf }); // الرتب المحمية (!col / !mcol)
+PLG = require('./modules/punishlog')({ client, log, trust: TRUST, DATA_DIR, langOf: GS.langOf });   // توثيق العقوبات (!admin ← توثيق العقوبات)
 
 /* حذف بيانات سيرفر كامل (الإعدادات العامة ← حذف بيانات السيرفر • لصاحب السيرفر فقط) — بيانات البوت فقط، ما يلمس رتب/رومات ديسكورد */
 async function purgeGuild(gid) {
