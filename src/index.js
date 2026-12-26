@@ -72,7 +72,7 @@ const TPL_FILE = path.join(__dirname, '..', 'assets', 'default.png');
 let tplImg = null;
 const tplLayout = () => ({
   avatar: { ...TPL.avatar },
-  name: { x: 283, y: 535, size: 44, color: '#FFFFFF' },
+  name: { x: 283, y: 535, size: 44, color: '#2B2118' },
 });
 const MAX_SIDE = 3000; // أقصى طول لضلع الخلفية (فقط لحماية الذاكرة)
 const layoutFor = (w, h) => {
@@ -133,7 +133,6 @@ function get(gid) {
   }
   c.avatar = { ...d.avatar, ...c.avatar };
   c.name = { ...d.name, ...c.name };
-  if (!c.bg && c.name.color === '#2B2118') { c.name.color = '#FFFFFF'; save(); } // لون الاسم القديم ما يبين على الخلفية السوداء
   c.logs = { category: null, ch: {}, on: {}, ...(c.logs || {}) };
   c.protect = { ...d.protect, ...c.protect };
   c.age = { ...d.age, ...c.age };
@@ -312,7 +311,7 @@ async function pick(g, id) {
 function textPayload(c, m, file, inv) {
   const text = fmt(c.message, m, inv);
   if (c.messageType === 'embed') { // إيمبد V2
-    const box = new ContainerBuilder().setAccentColor(0xffffff);
+    const box = new ContainerBuilder().setAccentColor(0x5865f2);
     const td = new TextDisplayBuilder().setContent(text);
     if (file) {
       box.addTextDisplayComponents(td)
@@ -452,7 +451,7 @@ async function panelPayload(guild, user, view = 'main', step = 10) {
   const c = get(guild.id);
   let file = null;
   try { file = new AttachmentBuilder(await render(c, guild.id, user, 1000), { name: 'preview.png' }); } catch (e) { log('preview', e.message); }
-  const e = new EmbedBuilder().setColor(0xffffff);
+  const e = new EmbedBuilder().setColor(0xe8642c);
   let components;
   if (view === 'main') {
     const pr = problems(guild, c);
@@ -529,7 +528,7 @@ function statsCard(g) {
   const t = sumDays(g.id, 1), w = sumDays(g.id, 7), m = sumDays(g.id, 30);
   const f = (k) => `اليوم \`${t[k]}\` · الأسبوع \`${w[k]}\` · الشهر \`${m[k]}\``;
   return card({
-    color: 0xffffff, title: ':ic-chart: إحصاءات السيرفر',
+    color: 0x5865f2, title: ':ic-chart: إحصاءات السيرفر',
     thumb: g.iconURL({ extension: 'png', size: 256 }) || iconURL('chart'),
     head: `**${g.name}**\n:ic-users: \`${g.memberCount}\` عضو الآن`,
     lines: [`:ic-inbox: **دخلوا** — ${f('j')}`, `:ic-outbox: **غادروا** — ${f('l')}`, `:ic-chat: **الرسائل** — ${f('m')}`],
@@ -601,7 +600,7 @@ async function logGuildJoin(g) {
   if (!ch) return log('log channel not found');
   const [owner, adder, link] = await Promise.all([g.fetchOwner().catch(() => null), whoAdded(g), guildLink(g)]);
   const e = card({
-    color: 0xffffff, title: ':ic-check: تمت إضافة البوت لسيرفر جديد',
+    color: 0x57f287, title: ':ic-check: تمت إضافة البوت لسيرفر جديد',
     thumb: g.iconURL({ extension: 'png', size: 256 }) || iconURL('check'),
     head: `**${g.name}**\n-# ID \`${g.id}\``,
     lines: [
@@ -621,11 +620,11 @@ const LOG_TYPES = {
   memberJoin: { name: 'log-member-join', label: ':ic-inbox: دخول الأعضاء' },
   memberLeave: { name: 'log-member-leave', label: ':ic-outbox: مغادرة الأعضاء' },
   botJoin: { name: 'log-bot-join', label: ':ic-robot: إضافة البوتات' },
-  botLeave: { name: 'log-bot-leave', label: ':ic-trash: إزالة البوتات' },
+  botLeave: { name: 'log-bot-leave', label: ':ic-botoff: إزالة البوتات' },
   invites: { name: 'log-invites', label: ':ic-ticket: الدعوات' },
   roles: { name: 'log-member-role-update', label: ':ic-medal: الرتب' },
   ban: { name: 'log-ban', label: ':ic-noentry: باند / فك باند' },
-  kick: { name: 'log-kick', label: ':ic-outbox: الطرد' },
+  kick: { name: 'log-kick', label: ':ic-kick: الطرد' },
   timeout: { name: 'log-timeout', label: ':ic-hourglass: التايم اوت' },
   protect: { name: 'log-raid-protection', label: ':ic-shield: حماية الدخول' },
   ageCheck: { name: 'log-account-age', label: ':ic-calendar: عمر الحسابات' },
@@ -641,13 +640,13 @@ const LOG_TYPES = {
   voiceMute: { name: 'log-voice-mute', label: ':ic-bell: ميوت صوتي' },
   voiceMove: { name: 'log-voice-move', label: ':ic-fast: تنقل صوتي' },
   voiceDeafen: { name: 'log-voice-deafen', label: ':ic-eye: دفن صوتي' },
-  automod: { name: 'log-automod', label: ':ic-robot: الحماية التلقائية (AutoMod)' },
+  automod: { name: 'log-automod', label: ':ic-automod: الحماية التلقائية (AutoMod)' },
   emojis: { name: 'log-emojis', label: ':ic-party: الإيموجي (إضافة / تعديل / حذف)' },
   stickers: { name: 'log-stickers', label: ':ic-image: الستيكرات (إضافة / تعديل / حذف)' },
 };
 const LOG_KEYS = Object.keys(LOG_TYPES), LOG_SPLIT = Math.ceil(LOG_KEYS.length / 2);   // السلكت منيو أقصاها 25 خيار → قائمتين
 const LOG_MENUS = [LOG_KEYS.slice(0, LOG_SPLIT), LOG_KEYS.slice(LOG_SPLIT)];
-const LOG_COLOR = 0xffffff;
+const LOG_COLOR = 0x5865f2;
 const EXTRA_LOG_TYPES = {}; // لوقات حماية السيرفر (تُسجَّل من modules/protection) — خارج قائمة التبديل لأن السلكت منيو أقصاها 25
 const allLogTypes = () => ({ ...LOG_TYPES, ...EXTRA_LOG_TYPES });
 
@@ -687,7 +686,7 @@ function logsPanel(c, note = '') {
   const lines = [`**اللوقات العامة**`, ...ln(LOG_TYPES), ...(Object.keys(EXTRA_LOG_TYPES).length ? ['', '**لوقات حماية السيرفر**', ...ln(EXTRA_LOG_TYPES)] : [])];
   return {
     content: note || '',
-    embeds: [new EmbedBuilder().setColor(0xffffff).setTitle(`:ic-clipboard: اللوقات • ${n.on}/${n.total} مفعّلة`)
+    embeds: [new EmbedBuilder().setColor(0xe8642c).setTitle(`:ic-clipboard: اللوقات • ${n.on}/${n.total} مفعّلة`)
       .setDescription([...lines, '', 'اضغط «تجهيز» لإنشاء كل القنوات (العامة + الحماية) وتفعيلها تلقائياً، أو اختر الأنواع العامة المفعّلة من القائمة.'].join('\n'))],
     components: [
       ...LOG_MENUS.map((keys, n) => row(new StringSelectMenuBuilder().setCustomId(n ? 'w:logs:toggle2' : 'w:logs:toggle').setPlaceholder(`الأنواع المفعّلة (${n + 1}/${LOG_MENUS.length})`).setMinValues(0).setMaxValues(keys.length)
@@ -721,7 +720,7 @@ function dur(ms) {
   return `${Math.floor(d / 30)} months`;
 }
 /* ── بطاقات V2 الاحترافية ── */
-const LC = { join: 0xffffff, leave: 0x3a3a3a, botJoin: 0xffffff, botLeave: 0x999999, invite: 0xffffff, inviteDel: 0x3a3a3a, roleAdd: 0x999999, roleDel: 0x999999, roleFail: 0x3a3a3a };
+const LC = { join: 0x2ecc71, leave: 0xe74c3c, botJoin: 0x5865f2, botLeave: 0xe67e22, invite: 0x9b59b6, inviteDel: 0xe74c3c, roleAdd: 0xf1c40f, roleDel: 0xe67e22, roleFail: 0xe74c3c };
 const iconURL = (key) => { const c = iconCache.get(key); return c ? `https://cdn.discordapp.com/emojis/${c.id}.${c.animated ? 'gif' : 'png'}?size=256&quality=lossless` : null; };
 const avatarURL = (u) => u.displayAvatarURL({ extension: 'png', size: 256, forceStatic: true });
 function card({ color, title, head, thumb, lines, footer }) {
@@ -1337,10 +1336,10 @@ client.on(Events.InteractionCreate, async (i) => {
 const ACTIONS = { none: 'لا شيء', alert: 'تنبيه فقط', role: 'إعطاء رتبة', timeout: 'تايم اوت', kick: 'طرد', ban: 'باند' };
 const ACT_EN = { none: 'None', alert: 'Alert Only', role: 'Give Role', timeout: 'Timeout', kick: 'Kick', ban: 'Ban' };
 const LC2 = {
-  ban: 0x3a3a3a, unban: 0xffffff, kick: 0x999999, timeout: 0x999999, timeoutEnd: 0xffffff,
-  msgDel: 0x3a3a3a, msgEdit: 0xffffff, roleNew: 0xffffff, roleEdit: 0xffffff, roleDel: 0x3a3a3a, perms: 0xffffff,
-  chNew: 0xffffff, chEdit: 0xffffff, chDel: 0x3a3a3a, voiceIn: 0xffffff, voiceOut: 0x3a3a3a, move: 0xffffff,
-  mute: 0x3a3a3a, deaf: 0x999999, raid: 0x3a3a3a, raidEnd: 0xffffff, age: 0x999999,
+  ban: 0xc0392b, unban: 0x2ecc71, kick: 0xe67e22, timeout: 0xf39c12, timeoutEnd: 0x2ecc71,
+  msgDel: 0xe74c3c, msgEdit: 0x3498db, roleNew: 0x2ecc71, roleEdit: 0x3498db, roleDel: 0xe74c3c, perms: 0x9b59b6,
+  chNew: 0x2ecc71, chEdit: 0x3498db, chDel: 0xe74c3c, voiceIn: 0x2ecc71, voiceOut: 0xe74c3c, move: 0x5865f2,
+  mute: 0xe74c3c, deaf: 0xe67e22, raid: 0xe74c3c, raidEnd: 0x2ecc71, age: 0xf1c40f,
 };
 const on = (g, key) => { const c = get(g.id); return !!(c.logs.on[key] && c.logs.ch[key]); };
 const logThrottle = new Map();
@@ -2185,7 +2184,7 @@ async function amPunish(msg, rule, reason, o = {}) {
   amCool.set(lk, Date.now());
   if (amCool.size > 500) amCool.clear();
   await sendLog(g, 'automod', card({
-    color: 0x3a3a3a, title: `:ic-shield: AutoMod — ${AM_RULE_EN[rule]}`, thumb: avatarURL(msg.author), head: who(msg.author),
+    color: 0xe74c3c, title: `:ic-shield: AutoMod — ${AM_RULE_EN[rule]}`, thumb: avatarURL(msg.author), head: who(msg.author),
     lines: [
       `:ic-hash: **Channel** — <#${msg.channelId}>`,
       `:ic-target: **Reason** — ${trunc(reason, 200)}`,
@@ -2293,7 +2292,7 @@ const amBack = () => new ButtonBuilder().setCustomId('w:am:home').setLabel(':ic-
 const amSt = (b) => (b ? ':ic-check:' : ':ic-noentry:');
 function amHome(c, note = '') {
   const x = c.mod;
-  const e = new EmbedBuilder().setColor(0xffffff).setTitle(':ic-shield: الحماية التلقائية (AutoMod)').setDescription([
+  const e = new EmbedBuilder().setColor(0xe8642c).setTitle(':ic-shield: الحماية التلقائية (AutoMod)').setDescription([
     `**الحالة:** ${x.enabled ? ':ic-check: مفعّلة' : ':ic-noentry: معطّلة'}`, '',
     ...Object.entries(AM_RULES).map(([k, n]) => `${amSt(x.rules[k].on && x.rules[k].action !== 'none')} **${n}** — ${AM_ACT[x.rules[k].action]}`), '',
     `**مدة التايم اوت:** ${x.timeoutMin} دقيقة`,
@@ -2322,7 +2321,7 @@ function amRule(c, r, note = '') {
     mentions: `**الحد بالرسالة:** ${x.mentions.max} منشن\n**الحد الإجمالي:** ${x.mentions.total} منشن خلال ${x.mentions.seconds} ثانية\n(يشمل @everyone و @here والرتب)`,
     repeat: `يحذف الرسائل اللي فيها حرف مكرر بشكل مبالغ مثل \`هههههههههههههههه\` أو مقطع مكرر مثل \`lol lol lol lol\` (المسافات تُتجاهل).\n**الحد الأقصى لتكرار حرف واحد:** ${x.repeat.chars}\n**الحد الأقصى لتكرار مقطع (2-6 أحرف):** ${x.repeat.units} مرات`,
   }[r];
-  const e = new EmbedBuilder().setColor(0xffffff).setTitle(`${AM_RULES[r]}`)
+  const e = new EmbedBuilder().setColor(0xe8642c).setTitle(`${AM_RULES[r]}`)
     .setDescription([`**الحالة:** ${rr.on ? ':ic-check: مفعّلة' : ':ic-noentry: معطّلة'}`, `**العقوبة:** ${AM_ACT[rr.action]}`, `**الاستثناءات:** أشخاص ${rr.ex.users.length} • رتب ${rr.ex.roles.length} • رومات ${rr.ex.channels.length}`, '', desc].join('\n'));
   const btns = [toggleBtn(`w:am:tog:${r}`, rr.on)];
   if (r === 'spam' || r === 'mentions' || r === 'repeat') btns.push(new ButtonBuilder().setCustomId(`w:am:cfg:${r}`).setLabel(':ic-gear: تعديل الأرقام').setStyle(ButtonStyle.Primary));
@@ -2334,7 +2333,7 @@ function amRule(c, r, note = '') {
 /* استثناءات قاعدة واحدة */
 function amRuleEx(c, r, note = '', g = null) {
   const ex = c.mod.rules[r].ex;
-  const e = new EmbedBuilder().setColor(0xffffff).setTitle(`:ic-users: استثناءات: ${AM_RULES[r]}`).setDescription([
+  const e = new EmbedBuilder().setColor(0xe8642c).setTitle(`:ic-users: استثناءات: ${AM_RULES[r]}`).setDescription([
     'المستثنى ما تنطبق عليه **هذه القاعدة فقط** (باقي القواعد تبقى شغالة عليه).', '',
     `**الرتب:** ${ex.roles.length ? ex.roles.map((x) => `<@&${x}>`).join(' ') : 'لا شيء'}`,
     `**الأشخاص:** ${ex.users.length ? ex.users.map((u) => `<@${u}>`).join(' ') : 'لا أحد'}`,
@@ -2354,7 +2353,7 @@ function amRuleEx(c, r, note = '', g = null) {
 }
 function amEx(c, note = '') {
   const x = c.mod;
-  const e = new EmbedBuilder().setColor(0xffffff).setTitle(':ic-users: المستثنون من الحماية التلقائية').setDescription([
+  const e = new EmbedBuilder().setColor(0xe8642c).setTitle(':ic-users: المستثنون من الحماية التلقائية').setDescription([
     `**الرتب:** ${x.roles.length ? x.roles.map((r) => `<@&${r}>`).join(' ') : 'لا أحد'}`,
     `**الأعضاء:** ${x.users.length ? x.users.map((u) => `<@${u}>`).join(' ') : 'لا أحد'}`,
     `**الرومات/الكاتيجوري:** ${x.channels.length ? x.channels.map((h) => `<#${h}>`).join(' ') : 'لا شيء'}`,
@@ -2511,7 +2510,7 @@ const lvCooldown = new Map();
 const lvUser = (gid, uid) => ((lvDb[gid] ||= {})[uid] ||= { t: 0, v: 0 });
 async function lvBuild(member, type, o, oldL, newL, xp) {
   const text = lvFill(o.msg, member, { old_level: oldL, new_level: newL, type: LV_T[type], xp });
-  const allowed = { users: [member.id] }, voice = type === 'voice', clr = voice ? 0xffffff : 0xffffff;
+  const allowed = { users: [member.id] }, voice = type === 'voice', clr = voice ? 0xc4826f : 0xf0dcd4;
   if (o.fmt === 'image' && !isOverloaded() && waiting.length <= 3) {          // صورة ثابتة (نفس الشكل للكتابي والصوتي)
     try {
       const buf = await enqueue(() => timeout(renderLevelUp(member, type, oldL, newL), 8000));
@@ -2587,9 +2586,9 @@ client.on(Events.MessageCreate, async (msg) => {
 });
 /* ───────────── صور الرانك / التوب (كانفس) ───────────── */
 const LVC = {
-  bg1: '#000000', bg2: '#141414', row: '#0e0e0e', rowLine: '#2a2a2a', track: '#2a2a2a',
-  white: '#ffffff', gray: '#a6a6a6', dim: '#8a8a8a',
-  text: '#ffffff', voice: '#b4b4b4', gold: '#ffffff', silver: '#cfcfcf', bronze: '#999999', low: '#8f8f8f', dark: '#000000',
+  bg1: '#2a1f1a', bg2: '#43302a', row: '#211915', rowLine: '#3a2d27', track: '#3a2d27',
+  white: '#ffffff', gray: '#a89a92', dim: '#8f7f77',
+  text: '#f0dcd4', voice: '#c4826f', gold: '#e8c47a', silver: '#d3cbc7', bronze: '#c4826f', low: '#a8928a', dark: '#1d1511',
 };
 const LVF = { ar: '"FyTajawalXB", "FyDejaVuB", sans-serif', arM: '"FyTajawalB", "FyDejaVuB", sans-serif', num: '"FyDejaVuB", "FyTajawalXB", sans-serif' };
 try {
@@ -2602,19 +2601,14 @@ const lvNum = (n) => Number(n || 0).toLocaleString('en-US');
 const lvDur = (min) => `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, '0')}m`;
 const lvVoiceMin = (u, L0) => u.vm ?? Math.round((u.v || 0) / (L0.voiceXp || 10));
 
-/* كتابة KFO (أبيض على شفاف) — علامة مائية خفيفة بالخلفية */
-let lvLogo = null;
-loadImage(path.join(__dirname, '..', 'assets', 'brand', 'logo.png')).then((i) => { lvLogo = i; }).catch((e) => log('logo', e.message));
 function lvBg(x, w, h, th) {
   if (th) return CS.drawBg(x, w, h, th); // ثيم العضو المخصص (cardstyle.js)
   const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, LVC.bg1); g.addColorStop(1, LVC.bg2);
   x.fillStyle = g; x.fillRect(0, 0, w, h);
-  // الخطوط المائلة (نفس البنر)
-  const lean = h * 0.27;
-  const stripe = (px, sw, col) => { x.fillStyle = col; x.beginPath(); x.moveTo(px + lean, 0); x.lineTo(px + lean + sw, 0); x.lineTo(px + sw, h); x.lineTo(px, h); x.closePath(); x.fill(); };
-  const sx = w * 0.56;
-  stripe(sx, 34, 'rgba(255,255,255,.09)'); stripe(sx + 52, 16, 'rgba(255,255,255,.20)'); stripe(sx + 84, 6, 'rgba(255,255,255,.12)');
-  if (lvLogo) { const lw = w * 0.62, lh = lw * lvLogo.height / lvLogo.width; x.save(); x.globalAlpha = 0.09; x.drawImage(lvLogo, w - lw - w * 0.04, h - lh - h * 0.07, lw, lh); x.restore(); }
+  const r = x.createRadialGradient(w, 0, 0, w, 0, Math.max(w, h) * 0.85); r.addColorStop(0, 'rgba(10,7,5,.95)'); r.addColorStop(1, 'rgba(10,7,5,0)');
+  x.fillStyle = r; x.fillRect(0, 0, w, h);
+  x.strokeStyle = 'rgba(255,255,255,.025)'; x.lineWidth = 60;           // موجات خفيفة بالخلفية
+  for (let i = 0; i < 3; i++) { x.beginPath(); x.moveTo(-50, h * (0.55 + i * 0.12)); x.bezierCurveTo(w * 0.3, h * (0.4 + i * 0.12), w * 0.6, h * (0.75 + i * 0.12), w + 50, h * (0.5 + i * 0.12)); x.stroke(); }
 }
 function lvFit(x, text, font, max) {           // يصغّر الخط لين يسع النص
   const m = /(\d+)px/.exec(font); let s = +m[1];
@@ -2624,7 +2618,7 @@ function lvAvatar(x, img, cx, cy, r, name, seed) {
   x.save(); x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.closePath(); x.clip();
   if (img) x.drawImage(img, cx - r, cy - r, r * 2, r * 2);
   else {
-    const g = x.createLinearGradient(cx - r, cy - r, cx + r, cy + r); const pal = [['#8c8c8c', '#4a4a4a'], ['#a6a6a6', '#5c5c5c'], ['#737373', '#333333'], ['#5e5e5e', '#242424']][seed % 4];
+    const g = x.createLinearGradient(cx - r, cy - r, cx + r, cy + r); const pal = [['#9a756a', '#5e463f'], ['#c9987a', '#8a5f50'], ['#b38a82', '#6b4a43'], ['#7a625b', '#4a3732']][seed % 4];
     g.addColorStop(0, pal[0]); g.addColorStop(1, pal[1]); x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2);
     x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'ltr'; x.font = `800 ${Math.round(r * 0.95)}px ${LVF.ar}`;
     x.fillText([...(name || '؟')][0] || '؟', cx, cy + r * 0.05);
@@ -2636,9 +2630,9 @@ async function lvLoadAv(user, size = 128) {
 }
 function lvPill(x, px, py, pw, ph, label, active, color) {
   x.beginPath(); x.roundRect(px, py, pw, ph, ph / 2);
-  x.fillStyle = active ? color : '#0d0d0d'; x.fill();
-  if (!active) { x.strokeStyle = '#333333'; x.lineWidth = 1.5; x.stroke(); }
-  x.fillStyle = active ? LVC.dark : '#b3b3b3'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'rtl';
+  x.fillStyle = active ? color : '#251c17'; x.fill();
+  if (!active) { x.strokeStyle = '#3d2e27'; x.lineWidth = 1.5; x.stroke(); }
+  x.fillStyle = active ? LVC.dark : '#b8a79e'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'rtl';
   x.font = `800 ${Math.round(ph * 0.42)}px ${LVF.ar}`; x.fillText(label, px + pw / 2, py + ph / 2 + 1);
 }
 
@@ -2763,17 +2757,17 @@ async function renderRank(member, L0, thOv) {
   const st = member.presence?.status; const dot = { online: '#5fcf80', idle: '#f0b232', dnd: '#f23f43', offline: '#80848e' }[st && st !== 'invisible' ? st : 'online'] || '#5fcf80';
   const cv = createCanvas(W2 * LVSC, H2 * LVSC), x = cv.getContext('2d'); x.scale(LVSC, LVSC);
   lvBg(x, W2, H2, th);
-  x.beginPath(); x.roundRect(17, 17, 966, 346, 30); x.fillStyle = th ? 'rgba(0,0,0,.58)' : 'rgba(0,0,0,.48)'; x.fill(); x.strokeStyle = th ? CS.rgba(th.line, 0.7) : '#333333'; x.lineWidth = 2; x.stroke();
+  x.beginPath(); x.roundRect(17, 17, 966, 346, 30); x.fillStyle = th ? 'rgba(18,12,8,.58)' : '#221a16'; x.fill(); x.strokeStyle = th ? CS.rgba(th.line, 0.7) : '#42332b'; x.lineWidth = 2; x.stroke();
   x.save(); x.beginPath(); x.arc(120, 190, 78, 0, Math.PI * 2); x.fillStyle = th ? th.line : LVC.text; x.fill(); x.restore();
   lvAvatar(x, img, 120, 190, 74, member.displayName, 0);
-  x.beginPath(); x.arc(185, 257, 15, 0, Math.PI * 2); x.fillStyle = dot; x.fill(); x.lineWidth = 4; x.strokeStyle = th ? '#000000' : '#0a0a0a'; x.stroke();
+  x.beginPath(); x.arc(185, 257, 15, 0, Math.PI * 2); x.fillStyle = dot; x.fill(); x.lineWidth = 4; x.strokeStyle = th ? '#15100d' : '#221a16'; x.stroke();
   x.textBaseline = 'middle'; x.textAlign = 'left'; x.direction = 'rtl'; x.fillStyle = LVC.white; lvFit(x, member.displayName, `800 46px ${LVF.ar}`, 560); x.fillText(member.displayName, 230, 82);
   x.direction = 'ltr'; x.fillStyle = LVC.gray; x.font = `700 21px ${LVF.num}`; x.fillText('@' + member.user.username, 230, 124);
   [['t', 'الكتابي', th ? CS.mix(th.line, '#ffffff', 0.35) : LVC.text, 150], ['v', 'الصوتي', th ? th.line : LVC.voice, 258]].forEach(([k, label, col, py]) => {
     const inf = lvInfo(u[k]), rk = 1 + Object.values(all).filter((o) => o[k] > u[k]).length;
     x.beginPath(); x.roundRect(230, py, 100, 35, 17.5); x.fillStyle = col; x.fill();
     x.fillStyle = th ? CS.on(col) : LVC.dark; x.textAlign = 'center'; x.direction = 'rtl'; x.font = `800 19px ${LVF.ar}`; x.fillText(label, 280, py + 18);
-    x.textAlign = 'left'; x.direction = 'ltr'; x.fillStyle = '#b0b0b0'; x.font = `700 18px ${LVF.num}`; x.fillText(`${lvNum(inf.cur)} / ${lvNum(inf.need)} XP`, 346, py + 17);
+    x.textAlign = 'left'; x.direction = 'ltr'; x.fillStyle = '#b7a79f'; x.font = `700 18px ${LVF.num}`; x.fillText(`${lvNum(inf.cur)} / ${lvNum(inf.need)} XP`, 346, py + 17);
     x.textAlign = 'right'; x.direction = 'rtl'; x.fillStyle = LVC.gray; x.font = `700 16px ${LVF.arM}`;
     x.fillText('المستوى', 948, py + 1); x.fillText('الترتيب', 829, py + 1);
     x.direction = 'ltr'; x.font = `700 38px ${LVF.num}`; x.fillStyle = th ? th.num : LVC.white; x.fillText(String(inf.level), 948, py + 31);
@@ -2813,12 +2807,12 @@ function lvDrawLevelUp(x, { type, oldL, newL, img, name }) {
   // الخلفية
   x.save(); x.beginPath(); x.roundRect(0, 0, W, H, 24); x.clip();
   const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, LVC.bg2); g.addColorStop(1, LVC.bg1); x.fillStyle = g; x.fillRect(0, 0, W, H);
-  const r = x.createRadialGradient(W, 0, 0, W, 0, W * 0.7); r.addColorStop(0, 'rgba(0,0,0,.75)'); r.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = r; x.fillRect(0, 0, W, H);
-  const l = x.createRadialGradient(0, 0, 0, 0, 0, W * 0.55); l.addColorStop(0, type === 'voice' ? 'rgba(255,255,255,.10)' : 'rgba(255,255,255,.10)'); l.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = l; x.fillRect(0, 0, W, H);
+  const r = x.createRadialGradient(W, 0, 0, W, 0, W * 0.7); r.addColorStop(0, 'rgba(10,7,5,.75)'); r.addColorStop(1, 'rgba(10,7,5,0)'); x.fillStyle = r; x.fillRect(0, 0, W, H);
+  const l = x.createRadialGradient(0, 0, 0, 0, 0, W * 0.55); l.addColorStop(0, type === 'voice' ? 'rgba(196,130,111,.20)' : 'rgba(240,220,212,.12)'); l.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = l; x.fillRect(0, 0, W, H);
   x.strokeStyle = 'rgba(255,255,255,.03)'; x.lineWidth = 34;
   for (let i = 0; i < 3; i++) { x.beginPath(); x.moveTo(-40, 20 + i * 52); x.lineTo(W * 0.62 - i * 30, H + 40); x.stroke(); }
   x.restore();
-  x.beginPath(); x.roundRect(1, 1, W - 2, H - 2, 23); x.strokeStyle = '#333333'; x.lineWidth = 2; x.stroke();
+  x.beginPath(); x.roundRect(1, 1, W - 2, H - 2, 23); x.strokeStyle = '#42332b'; x.lineWidth = 2; x.stroke();
   // السداسيات
   const hex = (cx, num, col, w) => {
     lvHexPath(x, cx, cy, 41); x.fillStyle = 'rgba(0,0,0,.22)'; x.fill();
@@ -2842,7 +2836,7 @@ function lvDrawLevelUp(x, { type, oldL, newL, img, name }) {
   const s = 92, ax = W - 20 - s, ay = (H - s) / 2;
   x.save(); x.beginPath(); x.roundRect(ax, ay, s, s, 20); x.clip();
   if (img) x.drawImage(img, ax, ay, s, s);
-  else { const gg = x.createLinearGradient(ax, ay, ax + s, ay + s); gg.addColorStop(0, '#8c8c8c'); gg.addColorStop(1, '#3d3d3d'); x.fillStyle = gg; x.fillRect(ax, ay, s, s);
+  else { const gg = x.createLinearGradient(ax, ay, ax + s, ay + s); gg.addColorStop(0, '#9a756a'); gg.addColorStop(1, '#5e463f'); x.fillStyle = gg; x.fillRect(ax, ay, s, s);
     x.fillStyle = '#fff'; x.textAlign = 'center'; x.direction = 'ltr'; x.font = `800 44px ${LVF.ar}`; x.fillText([...(name || '?')][0] || '?', ax + s / 2, ay + s / 2 + 2); }
   x.restore();
   x.beginPath(); x.roundRect(ax, ay, s, s, 20); x.strokeStyle = acc; x.lineWidth = 2.5; x.stroke();
@@ -2886,11 +2880,11 @@ async function lvCommandText(msg, cmd, L0) {
     const u = lvUser(gid, msg.author.id), t = lvInfo(u.t), v = lvInfo(u.v);
     const rk = (f) => 1 + Object.values(all).filter((x) => x[f] > u[f]).length;
     const bar = (i) => { const n = Math.round((i.cur / i.need) * 12); return '▰'.repeat(n) + '▱'.repeat(12 - n); };
-    return void msg.reply({ allowedMentions: { repliedUser: false }, components: [new ContainerBuilder().setAccentColor(0xffffff).addTextDisplayComponents(new TextDisplayBuilder().setContent(
+    return void msg.reply({ allowedMentions: { repliedUser: false }, components: [new ContainerBuilder().setAccentColor(0xe8642c).addTextDisplayComponents(new TextDisplayBuilder().setContent(
       `## :ic-star: لفل ${msg.member.displayName}\n:ic-chat: **الكتابي:** لفل ${t.level} • #${rk('t')}\n${bar(t)} ${t.cur}/${t.need} XP\n:ic-mic: **الصوتي:** لفل ${v.level} • #${rk('v')}\n${bar(v)} ${v.cur}/${v.need} XP`))], flags: MessageFlags.IsComponentsV2 });
   }
   const top = (f) => Object.entries(all).filter(([, x]) => x[f] > 0).sort((a, b) => b[1][f] - a[1][f]).slice(0, 10).map(([id, x], i) => `**${i + 1}.** <@${id}> — لفل ${lvInfo(x[f]).level} (${x[f]} XP)`).join('\n') || 'لا أحد بعد';
-  return void msg.reply({ allowedMentions: { parse: [], repliedUser: false }, components: [new ContainerBuilder().setAccentColor(0xffffff).addTextDisplayComponents(new TextDisplayBuilder().setContent(`## :ic-trophy: المتصدرين\n### :ic-chat: كتابي\n${top('t')}\n### :ic-mic: صوتي\n${top('v')}`))], flags: MessageFlags.IsComponentsV2 });
+  return void msg.reply({ allowedMentions: { parse: [], repliedUser: false }, components: [new ContainerBuilder().setAccentColor(0xe8642c).addTextDisplayComponents(new TextDisplayBuilder().setContent(`## :ic-trophy: المتصدرين\n### :ic-chat: كتابي\n${top('t')}\n### :ic-mic: صوتي\n${top('v')}`))], flags: MessageFlags.IsComponentsV2 });
 }
 /* XP صوتي: فحص خفيف كل دقيقة للمتواجدين بالرومات الصوتية (بدون سماعة مكتومة/وحدهم) */
 setInterval(() => {
@@ -2911,7 +2905,7 @@ setInterval(() => {
 /* ── لوحات اللفل ── */
 const lvBack = () => new ButtonBuilder().setCustomId('w:lv:home').setLabel(':ic-left: رجوع').setStyle(ButtonStyle.Secondary);
 /* لوحات اللفل: V2 احترافي (نفس ستايل !admin) */
-const LV_CLR = { home: 0xffffff, text: 0xffffff, voice: 0xffffff };
+const LV_CLR = { home: 0xe8642c, text: 0xf0dcd4, voice: 0xc4826f };
 function lvBox({ color = LV_CLR.home, title, note, lines = [], rows = [] }) {
   const box = new ContainerBuilder().setAccentColor(color).addTextDisplayComponents(pT(`## ${title}`));
   if (note) box.addTextDisplayComponents(pT(note));
@@ -2961,7 +2955,7 @@ function lvCmd(c, note = '') {
 function lvEx(c, note = '') {
   const e = lvCfg(c).ex, m = (a, f) => (a.length ? a.map(f).join(' ') : '*لا شي*');
   return lvBox({
-    color: 0x3a3a3a, title: ':ic-noentry: الاستثناءات (بدون XP)', note,
+    color: 0xe74c3c, title: ':ic-noentry: الاستثناءات (بدون XP)', note,
     lines: [`**الرتب:** ${m(e.roles, (x) => `<@&${x}>`)}`, `**شاتات كتابية:** ${m(e.text, (x) => `<#${x}>`)}`, `**رومات صوتية:** ${m(e.voice, (x) => `<#${x}>`)}`, '', '-# الاختيار الجديد يستبدل القديم، واختيار فاضي يمسح الكل.'],
     rows: [row(new RoleSelectMenuBuilder().setCustomId('w:lv:exr').setPlaceholder('رتب ما تأخذ XP').setMinValues(0).setMaxValues(25)),
       row(new ChannelSelectMenuBuilder().setCustomId('w:lv:ext').setPlaceholder('شاتات ما تعطي XP').setMinValues(0).setMaxValues(25).setChannelTypes([ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildForum, ChannelType.GuildCategory])),
@@ -3119,7 +3113,7 @@ const PANEL_VER = `Fyora studio • v${require('../package.json').version}`; // 
 const pT = (t) => new TextDisplayBuilder().setContent(t);
 const pSep = (div = true) => new SeparatorBuilder().setDivider(div).setSpacing(SeparatorSpacingSize.Small);
 function studioPanel({ title, intro, stat, menuId, ph, options, alerts, lines, note, image }) {
-  const box = new ContainerBuilder().setAccentColor(0xffffff);
+  const box = new ContainerBuilder().setAccentColor(0xe8642c);
   if (note) box.addTextDisplayComponents(pT(note)).addSeparatorComponents(pSep(false));
   box.addTextDisplayComponents(pT(`## ${title}`))
     .addSeparatorComponents(pSep())
@@ -3214,7 +3208,7 @@ function adminPanel(guild) {
   const total = (CMD?.count?.() || 0) + 8; // أوامر !cmd + (!admin !welcome !stats !automod !cmd !reply !protection !colors)
   let status = [];
   try { status = dashLines(guild, get(guild.id)); } catch (e) { log('admin-dash', e.message); } // أي خطأ بحالة نظام ما يعطّل اللوحة
-  const box = new ContainerBuilder().setAccentColor(0xffffff)
+  const box = new ContainerBuilder().setAccentColor(0xe8642c)
     .addSectionComponents(new SectionBuilder()
       .addTextDisplayComponents(pT(en ? '# System Control Panel\nSelect the system you want to manage.' : '# لوحة التحكم السستم\nاختر النظام الذي تريد إدارته.'),
         pT(en ? `-# Available commands | \`${total}\`` : `-# عدد الأوامر المتاحة | \`${total}\``))

@@ -55,16 +55,16 @@ const DEFS = {
 };
 const KEYS = Object.keys(DEFS);
 const GROUP_LOGS = {
-  pMassBan: { name: 'log-protect-mass-ban', label: ':ic-shield: حماية: الباند الجماعي' },
-  pMassKick: { name: 'log-protect-mass-kick', label: ':ic-shield: حماية: الطرد الجماعي' },
-  pRoles: { name: 'log-protect-roles', label: ':ic-shield: حماية: الرتب' },
-  pChannels: { name: 'log-protect-channels', label: ':ic-shield: حماية: الرومات' },
-  pBots: { name: 'log-protect-bots', label: ':ic-shield: حماية: البوتات' },
-  pDanger: { name: 'log-protect-dangerous-roles', label: ':ic-shield: حماية: الرتب الخطيرة' },
-  pWebhooks: { name: 'log-protect-webhooks', label: ':ic-shield: حماية: الويب هوك' },
-  pImperson: { name: 'log-protect-impersonation', label: ':ic-shield: حماية: التقليد' },
-  pCatch: { name: 'log-protect-hackers', label: ':ic-shield: حماية: المخترقين' },
-  pServer: { name: 'log-protect-server', label: ':ic-shield: حماية: إعدادات السيرفر' },
+  pMassBan: { name: 'log-protect-mass-ban', label: ':ic-pmassban: حماية: الباند الجماعي' },
+  pMassKick: { name: 'log-protect-mass-kick', label: ':ic-pmasskick: حماية: الطرد الجماعي' },
+  pRoles: { name: 'log-protect-roles', label: ':ic-proles: حماية: الرتب' },
+  pChannels: { name: 'log-protect-channels', label: ':ic-pchannels: حماية: الرومات' },
+  pBots: { name: 'log-protect-bots', label: ':ic-pbots: حماية: البوتات' },
+  pDanger: { name: 'log-protect-dangerous-roles', label: ':ic-pdanger: حماية: الرتب الخطيرة' },
+  pWebhooks: { name: 'log-protect-webhooks', label: ':ic-pwebhooks: حماية: الويب هوك' },
+  pImperson: { name: 'log-protect-impersonation', label: ':ic-pimperson: حماية: التقليد' },
+  pCatch: { name: 'log-protect-hackers', label: ':ic-pcatch: حماية: المخترقين' },
+  pServer: { name: 'log-protect-server', label: ':ic-pserver: حماية: إعدادات السيرفر' },
 };
 const DANGEROUS = [
   P.Administrator, P.ManageGuild, P.ManageRoles, P.ManageChannels, P.ManageWebhooks, P.BanMembers, P.KickMembers, P.ModerateMembers,
@@ -203,7 +203,7 @@ module.exports = function createCore(ctx) {
 
   /* ── اللوق ── */
   const logThrottle = new Map();
-  async function writeLog(guild, key, user, lines, color = 0x3a3a3a, files) {
+  async function writeLog(guild, key, user, lines, color = 0xe74c3c, files) {
     const d = DEFS[key];
     const tk = `${guild.id}:${user?.id}:${key}`;
     if (Date.now() - (logThrottle.get(tk) || 0) < 8000) return;
