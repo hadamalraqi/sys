@@ -11,7 +11,7 @@ module.exports = function initStatsCards(D) {
 
   function panel(x, px, py, pw, ph, r = 24, a = 0.55) {
     x.beginPath(); x.roundRect(px, py, pw, ph, r);
-    x.fillStyle = `rgba(18,12,8,${a})`; x.fill();
+    x.fillStyle = `rgba(0,0,0,${a})`; x.fill();
     x.strokeStyle = TH ? CSH.rgba(TH.line, 0.55) : 'rgba(255,255,255,.08)'; x.lineWidth = TH ? 2 : 1.5; x.stroke();
   }
   function box(x, px, py, pw, ph, label, val, valSize = 32) {
@@ -28,7 +28,7 @@ module.exports = function initStatsCards(D) {
     const n = items.length, gap = 14, bw = (pw - 40 - gap * (n - 1)) / n;
     items.forEach(([l, v], i) => box(x, px + pw - 20 - bw - i * (bw + gap), py + 56, bw, 76, l, v, n > 3 ? 26 : 30));
   }
-  const chip = (x, px, py, pw, ph, label, val) => { panel(x, px, py, pw, ph, 20, 0.5); x.strokeStyle = TH ? CSH.rgba(TH.line, 0.85) : 'rgba(196,130,111,.45)'; x.stroke();
+  const chip = (x, px, py, pw, ph, label, val) => { panel(x, px, py, pw, ph, 20, 0.5); x.strokeStyle = TH ? CSH.rgba(TH.line, 0.85) : 'rgba(255,255,255,.45)'; x.stroke();
     x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'ltr'; x.fillStyle = numc(); lvFit(x, String(val), `800 32px ${LVF.num}`, pw - 16); x.fillText(String(val), px + pw / 2, py + ph * 0.38);
     x.direction = 'rtl'; x.fillStyle = acc(); x.font = `800 17px ${LVF.ar}`; x.fillText(label, px + pw / 2, py + ph * 0.78); };
   const foot = (x, H, text) => { x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'rtl'; x.fillStyle = LVC.dim; x.font = `700 14px ${LVF.arM}`; x.fillText(text, W / 2, H - 22); };

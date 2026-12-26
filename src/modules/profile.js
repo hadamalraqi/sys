@@ -43,7 +43,7 @@ module.exports = function initProfile(D) {
     let img; try { img = await loadImage(buf); } catch { throw new Error('type'); }
     if (!img.width || !img.height || img.width * img.height > 36e6) throw new Error('type');
     const [w, h] = SIZE[k], cv = createCanvas(w, h), c = cv.getContext('2d');
-    c.fillStyle = '#15100d'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#000000'; c.fillRect(0, 0, w, h);
     const r = Math.max(w / img.width, h / img.height), dw = img.width * r, dh = img.height * r;
     c.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
     fs.writeFileSync(file(uid, k), await cv.encode('jpeg', k === 'a' ? 88 : 82));
@@ -100,13 +100,13 @@ module.exports = function initProfile(D) {
 
     const st = member.presence?.status;
     const dot = { online: '#5fcf80', idle: '#f0b232', dnd: '#f23f43', offline: '#80848e' }[st && st !== 'invisible' ? st : 'online'] || '#5fcf80';
-    const frameBg = th ? '#15100d' : '#221a16';
+    const frameBg = th ? '#000000' : '#0a0a0a';
     const cv = createCanvas(W * LVSC, H * LVSC), x = cv.getContext('2d'); x.scale(LVSC, LVSC);
     lvBg(x, W, H, th);
 
     // الإطار العام
-    x.beginPath(); x.roundRect(17, 17, 666, H - 34, 30); x.fillStyle = th ? 'rgba(18,12,8,.58)' : '#221a16'; x.fill();
-    x.strokeStyle = th ? CS.rgba(th.line, 0.7) : '#42332b'; x.lineWidth = 2; x.stroke();
+    x.beginPath(); x.roundRect(17, 17, 666, H - 34, 30); x.fillStyle = th ? 'rgba(0,0,0,.58)' : '#0a0a0a'; x.fill();
+    x.strokeStyle = th ? CS.rgba(th.line, 0.7) : '#333333'; x.lineWidth = 2; x.stroke();
 
     // البنر (مقصوص بزوايا الإطار العلوية)
     x.save();
@@ -137,8 +137,8 @@ module.exports = function initProfile(D) {
     x.direction = 'ltr'; x.fillStyle = LVC.gray; x.font = `700 23px ${LVF.num}`; x.fillText('@' + user.username, cx, 476);
 
     const box = (py, ph) => {
-      x.beginPath(); x.roundRect(40, py, 620, ph, 24); x.fillStyle = th ? 'rgba(18,12,8,.5)' : '#2a1f1a'; x.fill();
-      x.strokeStyle = th ? CS.rgba(th.line, 0.5) : '#42332b'; x.lineWidth = 2; x.stroke();
+      x.beginPath(); x.roundRect(40, py, 620, ph, 24); x.fillStyle = th ? 'rgba(0,0,0,.5)' : '#0e0e0e'; x.fill();
+      x.strokeStyle = th ? CS.rgba(th.line, 0.5) : '#333333'; x.lineWidth = 2; x.stroke();
     };
 
     // الزواج
@@ -153,7 +153,7 @@ module.exports = function initProfile(D) {
         x.beginPath(); x.arc(ax, ay, 38, 0, Math.PI * 2); x.fillStyle = line; x.fill();
         lvAvatar(x, im, ax, ay, 34, '؟', 1);
       }
-      heart(x, cx, ay, 20, '#ff4d79');
+      heart(x, cx, ay, 20, '#ffffff');
       const days = Math.max(0, Math.floor((Date.now() - mar.t) / 864e5));
       const txt = `متزوج من ${pName}  •  ${days < 1 ? 'تزوجوا اليوم' : `منذ ${lvNum(days)} يوم`}`;
       x.direction = 'rtl'; x.fillStyle = LVC.white; lvFit(x, txt, `800 22px ${LVF.ar}`, 560); x.fillText(txt, cx, my + 138);
@@ -168,7 +168,7 @@ module.exports = function initProfile(D) {
       box(py, 132);
       x.beginPath(); x.roundRect(64, py + 20, 110, 36, 18); x.fillStyle = col; x.fill();
       x.fillStyle = th ? CS.on(col) : LVC.dark; x.textAlign = 'center'; x.direction = 'rtl'; x.font = `800 19px ${LVF.ar}`; x.fillText(label, 119, py + 39);
-      x.textAlign = 'left'; x.direction = 'ltr'; x.fillStyle = '#b7a79f'; x.font = `700 18px ${LVF.num}`; x.fillText(`${lvNum(inf.cur)} / ${lvNum(inf.need)} XP`, 190, py + 38);
+      x.textAlign = 'left'; x.direction = 'ltr'; x.fillStyle = '#b0b0b0'; x.font = `700 18px ${LVF.num}`; x.fillText(`${lvNum(inf.cur)} / ${lvNum(inf.need)} XP`, 190, py + 38);
       x.textAlign = 'right'; x.direction = 'rtl'; x.fillStyle = LVC.gray; x.font = `700 15px ${LVF.arM}`;
       x.fillText('المستوى', 636, py + 24); x.fillText('الترتيب', 536, py + 24);
       x.direction = 'ltr'; x.font = `700 34px ${LVF.num}`;
@@ -183,7 +183,7 @@ module.exports = function initProfile(D) {
 
     // النقاط العالمية + الإنجازات (مشتركة لكل السيرفرات)
     if (ach) {
-      const inf = ach.info(uid), py = 948, gold = '#e8c47a';
+      const inf = ach.info(uid), py = 948, gold = '#ffffff';
       box(py, 132);
       x.beginPath(); x.roundRect(64, py + 20, 128, 36, 18); x.fillStyle = gold; x.fill();
       x.fillStyle = LVC.dark; x.textAlign = 'center'; x.direction = 'rtl'; x.font = `800 19px ${LVF.ar}`; x.fillText('النقاط العالمية', 128, py + 39);

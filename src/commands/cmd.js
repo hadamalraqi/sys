@@ -24,7 +24,7 @@ module.exports = function initCmd(ctx) {
   const T = (s) => new TextDisplayBuilder().setContent(s);
   const SEP = (div = true) => new SeparatorBuilder().setDivider(div).setSpacing(SeparatorSpacingSize.Small);
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-  const COLOR = { main: 0x5865f2, ok: 0x2ecc71, bad: 0xe74c3c, warn: 0xf1c40f, off: 0x6b7280 };
+  const COLOR = { main: 0xffffff, ok: 0xffffff, bad: 0x3a3a3a, warn: 0x999999, off: 0x999999 };
   const ts = (ms, f = 'F') => `<t:${Math.floor(ms / 1000)}:${f}>`;
   const RESERVED = ['!welcome', '!admin', '!stats', '!automod', '!cmd'];
 
@@ -536,7 +536,7 @@ module.exports = function initCmd(ctx) {
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   RUN.kiss = async (msg, args) => {
     const id = (await targetUser(msg, args)).id, self = id === msg.author.id;
-    await say(msg, 'kiss', payload(card({ color: 0xff6fa5, title: `${pick(KISS_EMO)} ${pick(KISS_WORDS)}`, head: self ? `<@${msg.author.id}> يبوس نفسه!` : `<@${msg.author.id}> يبوس <@${id}>` })));
+    await say(msg, 'kiss', payload(card({ color: 0xffffff, title: `${pick(KISS_EMO)} ${pick(KISS_WORDS)}`, head: self ? `<@${msg.author.id}> يبوس نفسه!` : `<@${msg.author.id}> يبوس <@${id}>` })));
   };
 
   /* ── bots ── */
@@ -868,7 +868,7 @@ module.exports = function initCmd(ctx) {
   const HUG_SELF = (a) => `${a} حضن نفسه... محد يبي يحضنه؟ :ic-whiteheart:`;
   RUN.hug = async (msg, args) => {
     const id = (await targetUser(msg, args)).id, a = `<@${msg.author.id}>`, b = `<@${id}>`;
-    await say(msg, 'hug', payload(card({ color: 0xffb3c6, title: pick([':ic-hug: حضن', ':ic-hug: حضن دافي', ':ic-hearts: حضنة', ':ic-teddy: حضن']), head: id === msg.author.id ? HUG_SELF(a) : pick(HUGS)(a, b) })));
+    await say(msg, 'hug', payload(card({ color: 0xffffff, title: pick([':ic-hug: حضن', ':ic-hug: حضن دافي', ':ic-hearts: حضنة', ':ic-teddy: حضن']), head: id === msg.author.id ? HUG_SELF(a) : pick(HUGS)(a, b) })));
   };
 
   /* ── !marriage / !divorce ── */
@@ -878,7 +878,7 @@ module.exports = function initCmd(ctx) {
     const tid = idsFrom(args)[0] || (await refUser(msg))?.id;
     if (!tid) {
       const m = marryOf(g.id, me);
-      return void (await say(msg, 'marriage', payload(card({ color: m ? 0xff6fa5 : COLOR.off, title: ':ic-star: حالتك الاجتماعية', head: m ? `متزوج من <@${m.p}> منذ ${ts(m.t, 'R')} :ic-ring:` : `أعزب/عزباء.\nللزواج: \`${DEFS.marriage.usage}\`` }))));
+      return void (await say(msg, 'marriage', payload(card({ color: m ? 0xffffff : COLOR.off, title: ':ic-star: حالتك الاجتماعية', head: m ? `متزوج من <@${m.p}> منذ ${ts(m.t, 'R')} :ic-ring:` : `أعزب/عزباء.\nللزواج: \`${DEFS.marriage.usage}\`` }))));
     }
     if (tid === me) return void (await failR(msg, ':ic-cross: ما تقدر تتزوج نفسك!'));
     const mem = await fetchMember(g, tid);
@@ -889,7 +889,7 @@ module.exports = function initCmd(ctx) {
     const stamp = Date.now();
     await msg.reply({
       ...payload(card({
-        color: 0xff6fa5, title: ':ic-ring: طلب زواج', head: `<@${tid}>، <@${me}> يطلب إيدك! هل توافق؟`, footer: 'الموافقة لك فقط • ينتهي الطلب خلال 5 دقائق',
+        color: 0xffffff, title: ':ic-ring: طلب زواج', head: `<@${tid}>، <@${me}> يطلب إيدك! هل توافق؟`, footer: 'الموافقة لك فقط • ينتهي الطلب خلال 5 دقائق',
         rows: [row(new ButtonBuilder().setCustomId(`fx:my:${me}:${tid}:${stamp}`).setLabel(':ic-ring: أوافق').setStyle(ButtonStyle.Success),
           new ButtonBuilder().setCustomId(`fx:mn:${me}:${tid}:${stamp}`).setLabel(':ic-cross: أرفض').setStyle(ButtonStyle.Danger))],
       })),
@@ -944,7 +944,7 @@ module.exports = function initCmd(ctx) {
       const f = fxg(i.guild.id);
       if (f.marry[a] || f.marry[b]) return void i.update(payload(card({ color: COLOR.off, title: ':ic-warn: ما تقدر تكمل', head: 'أحدكم تزوج بالفعل.' })));
       const t = Date.now(); f.marry[a] = { p: b, t }; f.marry[b] = { p: a, t }; saveFx();
-      await i.update({ ...payload(card({ color: 0xff6fa5, title: ':ic-ring: مبروووك! :ic-party:', head: `<@${a}> :ic-hearts: <@${b}>\nصرتوا متزوجين رسمياً!` })), allowedMentions: NOPING });
+      await i.update({ ...payload(card({ color: 0xffffff, title: ':ic-ring: مبروووك! :ic-party:', head: `<@${a}> :ic-hearts: <@${b}>\nصرتوا متزوجين رسمياً!` })), allowedMentions: NOPING });
     } catch (e) { log('fx-ui', e.stack || e.message); if (!i.replied && !i.deferred) i.reply({ content: ':ic-cross: صار خطأ، حاول مرة ثانية.', flags: 64 }).catch(() => {}); }
   });
 
@@ -1130,9 +1130,8 @@ module.exports = function initCmd(ctx) {
 
   /* ── نظام العقوبات (mod.js) ── */
   const MODX = require('./mod')({
-    lang,
     client, DATA_DIR, log, DEFS, CATS, RUN, P, Events, cfgOf, card, payload, notice, say, failR, refUser, isAdmin,
-    COLOR, ts, saveLater, row, ButtonBuilder, ButtonStyle, ModalBuilder, textInput, StringSelectMenuBuilder, UserSelectMenuBuilder, trust, icon, radmins, lang, hist: HIST, okR, yelR,
+    COLOR, ts, saveLater, row, ButtonBuilder, ButtonStyle, ModalBuilder, textInput, StringSelectMenuBuilder, UserSelectMenuBuilder, trust, icon, radmins, hist: HIST, okR, yelR,
   });
 
   /* ── أوامر السجن (prison.js) ── */
@@ -1379,7 +1378,6 @@ module.exports = function initCmd(ctx) {
   client.on(Events.GuildCreate, (g) => ensureBase(g).catch(() => {}));
 
   return {
-    isPrisoned: (gid, uid) => PRX.isPrisoned(gid, uid),
     recordJoin, recordLeave, gate, invStats, marryOf, // marryOf: يستخدمه profile.js لعرض الزواج
     count: () => Object.keys(DEFS).length,
     // حذف بيانات سيرفر كامل (من الإعدادات العامة)

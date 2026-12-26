@@ -26,7 +26,7 @@ module.exports = function initCatch({ client, core, ctx }) {
 
   /* ══ رسالة التحذير (V2) + زر «المحظورين» — تتحدّث فوراً مع كل صيد ══ */
   const warnBox = (d) => {
-    const box = new ContainerBuilder().setAccentColor(0xe74c3c)
+    const box = new ContainerBuilder().setAccentColor(0x3a3a3a)
       .addTextDisplayComponents(T('## انتبه ❗'))
       .addSeparatorComponents(SEP())
       .addTextDisplayComponents(T([
@@ -38,7 +38,7 @@ module.exports = function initCatch({ client, core, ctx }) {
       .addActionRowComponents(new ActionRowBuilder().addComponents(
         new ButtonBuilder().setCustomId('ct:stats').setLabel(`المحظورين  •  ${d.count}`).setStyle(ButtonStyle.Danger),
       ))
-      .addTextDisplayComponents(T('-# Hacker Protection • Kfo sys'));
+      .addTextDisplayComponents(T('-# Hacker Protection • fyora studio'));
     return { components: [box], flags: V2, allowedMentions: { parse: [] } };
   };
 
@@ -159,7 +159,7 @@ module.exports = function initCatch({ client, core, ctx }) {
     if (trusted || await isExempt(g, 'catch', uid, [msg.channelId])) {
       return void await writeLog(g, 'catch', msg.author, [
         `:ic-warn: **${trusted ? 'موثوق/مالك' : 'مستثنى'}** كتب في روم حماية المخترقين <#${msg.channelId}> — لم أعاقبه.`,
-      ], 0xf1c40f).catch(() => {});
+      ], 0x999999).catch(() => {});
     }
 
     if (busy.has(uid)) return; busy.add(uid); setTimeout(() => busy.delete(uid), 30000);
@@ -172,7 +172,7 @@ module.exports = function initCatch({ client, core, ctx }) {
 
     // 2) DM للشخص (بحد أقصى ثانيتين حتى ما نتأخر بالعقوبة) — البوتات ما تستقبل DM
     if (d.dm && !msg.author.bot) {
-      const dm = new ContainerBuilder().setAccentColor(0xe74c3c)
+      const dm = new ContainerBuilder().setAccentColor(0x3a3a3a)
         .addTextDisplayComponents(T('## ⛔ تم اتخاذ إجراء ضدك'))
         .addSeparatorComponents(SEP())
         .addTextDisplayComponents(T([
@@ -205,7 +205,7 @@ module.exports = function initCatch({ client, core, ctx }) {
       ...(text ? [`:ic-memo: **Message**\n>>> ${text.replace(/`/g, "'")}`] : [`:ic-memo: **Message** — \`(no text)\``]),
       ...(imgs.length ? [`:ic-image: **Images** — \`${imgs.length}\`${learned ? ` • بصمة محفوظة بقاعدة النصب: \`${learned}\`` : ''}`] : []),
       `:ic-trend: **Total caught** — \`${d.count}\``,
-    ], 0xe74c3c, files).catch((e) => log('catch-log', e.message));
+    ], 0x3a3a3a, files).catch((e) => log('catch-log', e.message));
     await refreshed;
   }
 

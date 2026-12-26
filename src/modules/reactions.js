@@ -23,7 +23,7 @@ module.exports = function initReactions({ client, log, get, save, raw }) {
   const row = (...c) => new ActionRowBuilder().addComponents(...c);
   const T = (t) => new TextDisplayBuilder().setContent(String(t).slice(0, 3500));
   const SEP = (d = true) => new SeparatorBuilder().setDivider(d).setSpacing(SeparatorSpacingSize.Small);
-  const BOX = () => new ContainerBuilder().setAccentColor(0xe8642c);
+  const BOX = () => new ContainerBuilder().setAccentColor(0xffffff);
   const V2 = (box) => ({ components: [box], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } });
   const btn = (id, label, style = ButtonStyle.Secondary, dis = false) => new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style).setDisabled(!!dis);
   const trunc = (s, n) => { s = String(s ?? ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };

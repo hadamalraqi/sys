@@ -19,7 +19,7 @@ function initFonts() {
   } catch { /* خط النظام */ }
 }
 
-const C = { bg: '#0e1320', card: '#172033', chip: '#222d45', text: '#f1f4fb', dim: '#8d99b3', red: '#ff4d5a' };
+const C = { bg: '#000000', card: '#111111', chip: '#1f1f1f', text: '#ffffff', dim: '#999999', red: '#ffffff' };
 
 async function avatar(url) {
   if (!url) return null;
@@ -39,7 +39,7 @@ function circ(ctx, img, cx, cy, d, fallback, ring) {
   if (ring) { ctx.beginPath(); ctx.arc(cx, cy, r + 6, 0, Math.PI * 2); ctx.fillStyle = ring; ctx.fill(); }
   ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
   if (img) ctx.drawImage(img, cx - r, cy - r, d, d);
-  else { ctx.fillStyle = '#3a4560'; ctx.fillRect(cx - r, cy - r, d, d); ctx.fillStyle = '#fff'; ctx.font = `${Math.round(d * 0.5)}px ${FB}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(fallback || '?').slice(0, 1).toUpperCase(), cx, cy + 2); }
+  else { ctx.fillStyle = '#444444'; ctx.fillRect(cx - r, cy - r, d, d); ctx.fillStyle = '#fff'; ctx.font = `${Math.round(d * 0.5)}px ${FB}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(fallback || '?').slice(0, 1).toUpperCase(), cx, cy + 2); }
   ctx.restore(); ctx.textBaseline = 'alphabetic';
 }
 function wrap(ctx, text, maxW, maxLines) {
@@ -64,14 +64,14 @@ function band(ctx, W, h, accent) {
 function pill(ctx, x, y, text, accent) {
   ctx.font = `20px ${FB}`; const w = ctx.measureText(text).width + 40;
   ctx.fillStyle = accent; rr(ctx, x, y, w, 40, 20); ctx.fill();
-  ctx.fillStyle = '#10131c'; ctx.textAlign = 'center'; ctx.fillText(text, x + w / 2, y + 27);
+  ctx.fillStyle = '#000000'; ctx.textAlign = 'center'; ctx.fillText(text, x + w / 2, y + 27);
 }
 
 /* ───── آخر الرسائل: خط زمني ينتهي بالعقوبة ───── */
 // opts: { user:{username,avatarURL}, label, dur, color:number, msgs:[{c,x,t}] }
 async function textProof({ user, label, dur, color, msgs }) {
   initFonts();
-  const accent = hex(color || 0xe8642c);
+  const accent = '#ffffff'; // أسود وأبيض
   const W = 900, P = 28, HEAD = 112, GAP = 18;
   const lineX = W - P - 24, bR = lineX - 30, bL = P + 118, BW = bR - bL;
   const m0 = createCanvas(10, 10).getContext('2d'); m0.font = `22px ${FM}`; rtl(m0);
@@ -92,7 +92,7 @@ async function textProof({ user, label, dur, color, msgs }) {
   let y = P + HEAD + 24;
   const pos = items.map((it) => { const o = { it, y, h: ih(it) }; y += o.h + GAP; return o; });
   const finY = y;
-  ctx.strokeStyle = '#26314d'; ctx.lineWidth = 3;
+  ctx.strokeStyle = '#2e2e2e'; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(lineX, pos[0] ? pos[0].y + 24 : finY + 30); ctx.lineTo(lineX, finY + 30); ctx.stroke();
   for (const o of pos) {
     ctx.fillStyle = C.card; rr(ctx, bL, o.y, BW, o.h, 14); ctx.fill();
@@ -100,7 +100,7 @@ async function textProof({ user, label, dur, color, msgs }) {
     ctx.fillText(`# ${o.it.m.c}`, bR - 18, o.y + 14 + 16);
     ctx.fillStyle = C.text; ctx.font = `22px ${FM}`;
     o.it.lines.forEach((l, k) => ctx.fillText(l, bR - 18, o.y + 14 + 22 + 24 + k * 30 - 6));
-    ctx.beginPath(); ctx.arc(lineX, o.y + 24, 8, 0, Math.PI * 2); ctx.fillStyle = C.bg; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#5b6a93'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(lineX, o.y + 24, 8, 0, Math.PI * 2); ctx.fillStyle = C.bg; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#777777'; ctx.stroke();
     ctx.textAlign = 'right'; ctx.fillStyle = C.dim; ctx.font = `17px ${FM}`; ctx.fillText(rel(o.it.m.t), bL - 16, o.y + 30);
   }
   // عقدة العقوبة
@@ -114,7 +114,7 @@ async function textProof({ user, label, dur, color, msgs }) {
 }
 
 /* ───── الفويس: على شكل قائمة الروم بديسكورد ───── */
-const GREEN = '#23a55a', MRED = '#f0605b';
+const GREEN = '#ffffff', MRED = '#ffffff';
 function icoSpeaker(ctx, x, y, col) {
   ctx.save(); ctx.translate(x, y); ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(0, 10); ctx.lineTo(7, 10); ctx.lineTo(16, 2); ctx.lineTo(16, 26); ctx.lineTo(7, 18); ctx.lineTo(0, 18); ctx.closePath(); ctx.fill();
@@ -142,31 +142,31 @@ async function voiceProof({ channelName, label, dur, kind, target, members }) {
   const H = HEAD + shown.length * RH + (more > 0 ? 46 : 0) + 16;
   const cv = createCanvas(W, H), ctx = cv.getContext('2d');
   try { ctx.direction = 'ltr'; } catch { /* */ }
-  ctx.fillStyle = '#1a1b1f'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, W, H);
   // رأس الروم: أيقونة السماعة + الاسم + عدد الأعضاء
   icoSpeaker(ctx, P, HEAD / 2 - 14, GREEN);
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#b5bac1'; ctx.font = `34px ${FB}`; ctx.fillText(String(channelName).slice(0, 26), P + 48, HEAD / 2 + 12);
+  ctx.fillStyle = '#b3b3b3'; ctx.font = `34px ${FB}`; ctx.fillText(String(channelName).slice(0, 26), P + 48, HEAD / 2 + 12);
   ctx.textAlign = 'right'; ctx.fillStyle = GREEN; ctx.font = `28px ${FB}`; ctx.fillText(`${list.length} 👥`.replace(' 👥', ' عضو'), W - P, HEAD / 2 + 10);
-  ctx.fillStyle = '#2a2c31'; ctx.fillRect(P, HEAD - 2, W - P * 2, 2);
+  ctx.fillStyle = '#2a2a2a'; ctx.fillRect(P, HEAD - 2, W - P * 2, 2);
   const imgs = await Promise.all(shown.map((m) => avatar(m.avatarURL)));
   shown.forEach((m, k) => {
     const y = HEAD + k * RH, hit = m.id === target.id, cy = y + RH / 2;
-    if (hit) { ctx.fillStyle = 'rgba(240,96,91,0.10)'; rr(ctx, P - 8, y + 6, W - P * 2 + 16, RH - 12, 14); ctx.fill(); }
+    if (hit) { ctx.fillStyle = 'rgba(255,255,255,0.10)'; rr(ctx, P - 8, y + 6, W - P * 2 + 16, RH - 12, 14); ctx.fill(); }
     circ(ctx, imgs[k], P + 34 + 22, cy, 64, m.name);
-    ctx.textAlign = 'left'; ctx.fillStyle = hit ? '#ffb3b0' : '#b5bac1'; ctx.font = `28px ${FB}`;
+    ctx.textAlign = 'left'; ctx.fillStyle = hit ? '#ffffff' : '#b3b3b3'; ctx.font = `28px ${FB}`;
     let nm = String(m.name).slice(0, 30); while (nm.length > 1 && ctx.measureText(nm).width > 360) nm = nm.slice(0, -2) + '…';
     ctx.fillText(nm, P + 34 + 22 + 48, cy + 10);
     if (hit) {
       const nx = P + 34 + 22 + 48 + ctx.measureText(nm).width + 16;
       ctx.font = `20px ${FB}`; const tw = ctx.measureText(label).width + 28;
-      ctx.fillStyle = '#35282a'; rr(ctx, nx, cy - 17, tw, 34, 9); ctx.fill();
+      ctx.fillStyle = '#262626'; rr(ctx, nx, cy - 17, tw, 34, 9); ctx.fill();
       ctx.fillStyle = MRED; ctx.textAlign = 'center'; ctx.fillText(label, nx + tw / 2, cy + 7);
       (kind === 'vdeaf' ? icoDeaf : icoMicOff)(ctx, W - P - 28, cy - 14, MRED);
-      if (dur) { ctx.textAlign = 'right'; ctx.fillStyle = '#9a6f6d'; ctx.font = `18px ${FM}`; ctx.fillText(dur, W - P - 44, cy + 6); }
+      if (dur) { ctx.textAlign = 'right'; ctx.fillStyle = '#999999'; ctx.font = `18px ${FM}`; ctx.fillText(dur, W - P - 44, cy + 6); }
     }
   });
-  if (more > 0) { ctx.fillStyle = '#80848e'; ctx.font = `20px ${FM}`; ctx.textAlign = 'center'; ctx.fillText(`+${more} أعضاء آخرين`, W / 2, H - 24); }
+  if (more > 0) { ctx.fillStyle = '#888888'; ctx.font = `20px ${FM}`; ctx.textAlign = 'center'; ctx.fillText(`+${more} أعضاء آخرين`, W / 2, H - 24); }
   return cv.encode('jpeg', 88);
 }
 

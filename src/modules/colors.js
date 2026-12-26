@@ -30,7 +30,7 @@ module.exports = function initColors({ client, log, raw, save, DATA_DIR, fetchBu
   const row = (...x) => new ActionRowBuilder().addComponents(...x);
   const T = (t) => new TextDisplayBuilder().setContent(String(t).slice(0, 3500));
   const SEP = (d = true) => new SeparatorBuilder().setDivider(d).setSpacing(SeparatorSpacingSize.Small);
-  const BOX = () => new ContainerBuilder().setAccentColor(0xe8642c);
+  const BOX = () => new ContainerBuilder().setAccentColor(0xffffff);
   const btn = (id, label, style = ButtonStyle.Secondary, dis = false) => new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style).setDisabled(!!dis);
   const gal = (name) => new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(`attachment://${name}`));
   const trunc = (s, n) => { s = String(s ?? ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
@@ -145,9 +145,9 @@ module.exports = function initColors({ client, log, raw, save, DATA_DIR, fetchBu
     const cv = createCanvas(W, H), x = cv.getContext('2d');
     let y = 0;
     for (const c of cards) {
-      x.beginPath(); x.roundRect(0, y, W, c.h, 28); x.fillStyle = '#17171a'; x.fill(); x.lineWidth = 2; x.strokeStyle = '#2c2c31'; x.stroke();
+      x.beginPath(); x.roundRect(0, y, W, c.h, 28); x.fillStyle = '#000000'; x.fill(); x.lineWidth = 2; x.strokeStyle = '#333333'; x.stroke();
       x.textBaseline = 'middle'; x.textAlign = 'right'; x.fillStyle = '#ffffff'; x.font = `32px ${ARF}`; x.fillText(c.t.name, W - px, y + 28 + 18);
-      x.textAlign = 'left'; x.fillStyle = '#8a8a93'; x.font = `24px ${ARF}`; x.fillText(`${c.t.n} ألوان`, px, y + 28 + 18);
+      x.textAlign = 'left'; x.fillStyle = '#999999'; x.font = `24px ${ARF}`; x.fillText(`${c.t.n} ألوان`, px, y + 28 + 18);
       c.t.hex.forEach((hx, i) => {
         const r = Math.floor(i / c.per), j = i % c.per;
         const cx = W - px - d / 2 - j * (d + g), cy = y + 28 + 36 + 16 + d / 2 + r * (d + g);

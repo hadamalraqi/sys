@@ -13,7 +13,7 @@ const {
 } = require('discord.js');
 
 const V2 = MessageFlags.IsComponentsV2, EPH = MessageFlags.Ephemeral;
-const COLOR = 0xe8642c;      // نفس لون لوحة !admin
+const COLOR = 0xffffff;      // نفس لون لوحة !admin
 const PAGE = 6;              // أقسام بكل صفحة (حد ديسكورد: 40 مكوّن بالرسالة — 6 أقسام = 36 مع هامش أمان)
 const TEXT_LIMIT = 3300;     // نترك هامشاً لأن كل :ic-x: يتحول لإيموجي أطول (حد 4000 حرف)
 

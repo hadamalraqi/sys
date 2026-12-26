@@ -17,7 +17,7 @@ module.exports = function initCardStyle(D) {
   const MAX_IMG = 5 * 1024 * 1024;       // أقصى حجم للصورة المرفوعة: 5MB
   const MAX_PIXELS = 36e6;               // حماية الذاكرة (فك الترميز)
   const CW = 1000, CH = 640;             // مقاس الخلفية المحفوظة (يغطي بطاقة الرانك والستات)
-  const DEF = { c1: '#2a1f1a', c2: '#43302a', line: '#c4826f', num: '#ffffff' };
+  const DEF = { c1: '#000000', c2: '#141414', line: '#ffffff', num: '#ffffff' };
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
   /* ── ألوان ── */
@@ -30,11 +30,14 @@ module.exports = function initCardStyle(D) {
   const rgba = (h, a) => { const [r, g, b] = rgb(h); return `rgba(${r},${g},${b},${a})`; };
   const lum = (h) => { const [r, g, b] = rgb(h); return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; };
   const mix = (a, b, t) => { const A = rgb(a), B = rgb(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
-  const on = (h) => (lum(h) > 0.6 ? '#1d1511' : '#ffffff'); // لون نص مقروء فوق لون معيّن
+  const on = (h) => (lum(h) > 0.6 ? '#000000' : '#ffffff'); // لون نص مقروء فوق لون معيّن
 
   /* ── التخزين ── */
   let db = {};
   try { db = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch { db = {}; }
+  // من كان على الألوان الافتراضية القديمة (البني) ينتقل للأسود والأبيض
+  const OLD = { c1: '#2a1f1a', c2: '#43302a', line: '#c4826f' };
+  for (const s of Object.values(db)) for (const k of Object.keys(OLD)) if (s[k] === OLD[k]) s[k] = DEF[k];
   let timer = null;
   const save = () => {
     if (timer) return;

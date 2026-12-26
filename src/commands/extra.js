@@ -254,7 +254,7 @@ module.exports = function initExtra(a) {
     if (!text) return void (await usage(msg, 'embed'));
     const me = msg.guild.members.me;
     if (!ch.permissionsFor(me)?.has([P.ViewChannel, P.SendMessages])) return void (await failR(msg, `:ic-cross: ما أقدر أرسل بـ <#${ch.id}>.`));
-    const p = payload(card({ color: 0xe8642c, title: title || ':ic-sparkles: إعلان', lines: [text], footer: `بواسطة ${msg.author.username}` }));
+    const p = payload(card({ color: 0xffffff, title: title || ':ic-sparkles: إعلان', lines: [text], footer: `بواسطة ${msg.author.username}` }));
     await ch.send(p).catch((e) => log('embed', e.message));
     if (ch.id === msg.channelId) msg.delete().catch(() => {}); else await okR(msg);
   };
@@ -576,7 +576,7 @@ module.exports = function initExtra(a) {
     const k = pick(['yes', 'yes', 'maybe', 'no', 'no']);
     await say(msg, '8ball', payload(card({ color: k === 'yes' ? COLOR.ok : k === 'no' ? COLOR.bad : COLOR.warn, title: ':ic-sparkles: الكرة السحرية', lines: [`**السؤال:** ${args.join(' ').slice(0, 300)}`, `**الجواب:** ${pick(BALL[k])}`] })));
   };
-  RUN.coin = async (msg) => say(msg, 'coin', payload(card({ color: 0xe8c47a, title: ':ic-gold: رمي عملة', head: `طلعت **${Math.random() < 0.5 ? 'صورة' : 'كتابة'}**` })));
+  RUN.coin = async (msg) => say(msg, 'coin', payload(card({ color: 0xffffff, title: ':ic-gold: رمي عملة', head: `طلعت **${Math.random() < 0.5 ? 'صورة' : 'كتابة'}**` })));
   RUN.dice = async (msg, args) => {
     const n = clamp(parseInt(args[0], 10) || 6, 2, 1000);
     await say(msg, 'dice', payload(card({ title: ':ic-puzzle: رمي نرد', head: `النرد (1-${n}) طلع **${rnd(1, n)}**` })));
@@ -598,17 +598,17 @@ module.exports = function initExtra(a) {
     const a1 = ids.length > 1 ? ids[0] : msg.author.id, b1 = ids.length > 1 ? ids[1] : ids[0];
     const pct = hash([a1, b1].sort().join(':')) % 101;
     const note = pct >= 90 ? 'توأم روح :ic-hearts:' : pct >= 70 ? 'توافق حلو' : pct >= 45 ? 'مو سيئ، يحتاج مجهود' : pct >= 20 ? 'ضعيف شوي' : 'لا تتعب نفسك';
-    await say(msg, 'ship', payload(card({ color: 0xff6fa5, title: ':ic-hearts: نسبة الحب', head: `<@${a1}> :ic-heart: <@${b1}>`, lines: [`${bar(pct)} **${pct}%**`, note] })));
+    await say(msg, 'ship', payload(card({ color: 0xffffff, title: ':ic-hearts: نسبة الحب', head: `<@${a1}> :ic-heart: <@${b1}>`, lines: [`${bar(pct)} **${pct}%**`, note] })));
   };
   const SLAPS = [(a, b) => `${a} عطى ${b} كف يصحّي الأموات!`, (a, b) => `${a} طبّ كف على ${b} وانسمع بالحي كله`, (a, b) => `${a} ضرب ${b} بالنعال! :ic-exclaim:`, (a, b) => `${a} عطى ${b} كف على الخفيف (مزح)`];
   const PATS = [(a, b) => `${a} ربّت على راس ${b} بحنية`, (a, b) => `${a} مسح على راس ${b} وقال له أحسنت`, (a, b) => `${a} عطى ${b} تربيتة دافية`];
   RUN.slap = async (msg, args) => {
     const id = (await mention(msg, args)) || msg.author.id, a1 = `<@${msg.author.id}>`, b1 = `<@${id}>`;
-    await say(msg, 'slap', payload(card({ color: 0xe67e22, title: ':ic-exclaim: كف', head: id === msg.author.id ? `${a1} عطى نفسه كف! شنو السالفة؟` : pick(SLAPS)(a1, b1) })));
+    await say(msg, 'slap', payload(card({ color: 0x999999, title: ':ic-exclaim: كف', head: id === msg.author.id ? `${a1} عطى نفسه كف! شنو السالفة؟` : pick(SLAPS)(a1, b1) })));
   };
   RUN.pat = async (msg, args) => {
     const id = (await mention(msg, args)) || msg.author.id, a1 = `<@${msg.author.id}>`, b1 = `<@${id}>`;
-    await say(msg, 'pat', payload(card({ color: 0xffb3c6, title: ':ic-teddy: تربيتة', head: id === msg.author.id ? `${a1} ربّت على راسه بنفسه :ic-teddy:` : pick(PATS)(a1, b1) })));
+    await say(msg, 'pat', payload(card({ color: 0xffffff, title: ':ic-teddy: تربيتة', head: id === msg.author.id ? `${a1} ربّت على راسه بنفسه :ic-teddy:` : pick(PATS)(a1, b1) })));
   };
   const RPS = { حجر: ['حجر', '🪨'], ورقة: ['ورقة', '📄'], مقص: ['مقص', '✂️'], rock: ['حجر', '🪨'], paper: ['ورقة', '📄'], scissors: ['مقص', '✂️'] };
   const BEATS = { حجر: 'مقص', مقص: 'ورقة', ورقة: 'حجر' };
@@ -623,7 +623,7 @@ module.exports = function initExtra(a) {
     const id = (await mention(msg, args)) || msg.author.id, day = new Date().toISOString().slice(0, 10);
     const n = 40 + (hash(`${id}:${day}`) % 121);
     const note = n >= 140 ? 'عبقري، آينشتاين يتعلم منك' : n >= 110 ? 'ذكي' : n >= 80 ? 'عادي ومرتاح' : n >= 60 ? 'يحتاج قهوة' : 'الوضع صعب';
-    await say(msg, 'iq', payload(card({ color: 0x5865f2, title: ':ic-sparkles: نسبة الذكاء', head: `<@${id}>`, lines: [`${bar(((n - 40) / 120) * 100)} **${n}**`, `${note}\n-# مزح — يتغير كل يوم`] })));
+    await say(msg, 'iq', payload(card({ color: 0xffffff, title: ':ic-sparkles: نسبة الذكاء', head: `<@${id}>`, lines: [`${bar(((n - 40) / 120) * 100)} **${n}**`, `${note}\n-# مزح — يتغير كل يوم`] })));
   };
 
   return { count: 0, purge: (gid) => { delete db[gid]; save(); } };

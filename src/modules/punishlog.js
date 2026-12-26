@@ -20,7 +20,7 @@ module.exports = function initPunishLog({ client, log, trust, DATA_DIR }) {
   const FILE = path.join(DATA_DIR, 'punishlog.json');
   const EPH = MessageFlags.Ephemeral, V2 = MessageFlags.IsComponentsV2;
   const NOPING = { parse: [], repliedUser: false };
-  const ACCENT = 0xe8642c;
+  const ACCENT = 0xffffff;
 
   /* ───────── الأنواع ───────── */
   // نوع العقوبة بالبوت (hist type) ← الفئة (قناة)
@@ -33,7 +33,7 @@ module.exports = function initPunishLog({ client, log, trust, DATA_DIR }) {
     ban: 'باند', tempban: 'باند مؤقت', softban: 'سوفت باند', kick: 'طرد', warn: 'تحذير',
     mute: 'ميوت كتابي', vmute: 'ميوت صوتي', vdeaf: 'دفن صوتي', timeout: 'تايم اوت', prison: 'سجن', down: 'سحب صلاحيات', undown: 'فك سحب الصلاحيات',
   };
-  const CAT_COLOR = { ban: 0xe74c3c, kick: 0xe67e22, warn: 0xf1c40f, mute: 0x3498db, prison: 0x6b7280, down: 0x8e44ad };
+  const CAT_COLOR = { ban: 0x3a3a3a, kick: 0x999999, warn: 0x999999, mute: 0xffffff, prison: 0x999999, down: 0xffffff };
   const DEFAULT_TPL = '🔖 **{type}**\n👤 {member}\n🛡️ بواسطة {admin}\n⏱️ {time}\n📝 {reason}';
   const VARS = ['{type}', '{member}', '{admin}', '{time}', '{reason}'];
   const TPL_MAX = 1000;

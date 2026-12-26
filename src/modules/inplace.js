@@ -55,7 +55,7 @@ function fromV1(p) {
     if (d.footer?.text) text(`-# ${d.footer.text}`);
   }
   if (!has) text('—');
-  box.setAccentColor(color ?? 0xe8642c);
+  box.setAccentColor(color ?? 0xffffff);
   for (const r of p.components || []) {
     const j = r?.toJSON ? r.toJSON() : r;
     if (j?.components?.length) box.addActionRowComponents(r);

@@ -18,7 +18,7 @@ module.exports = function initPunishAdmins({ client, log, trust, DATA_DIR, getHi
   const FILE = path.join(DATA_DIR, 'punishadmins.json');
   const EPH = MessageFlags.Ephemeral, V2 = MessageFlags.IsComponentsV2;
   const NOPING = { parse: [], repliedUser: false };
-  const ACCENT = 0xe8642c;
+  const ACCENT = 0xffffff;
 
   /* key = نوع العقوبة بالبوت • hist = أنواع السجل اللي تمثّله • cmds = أوامر فكها • bulk = أوامر الفك الجماعي */
   const TYPES = [

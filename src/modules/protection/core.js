@@ -42,12 +42,10 @@ const DEFS = {
   webhookMsg: { name: 'رسائل الويب هوك', en: 'Webhook Messages', log: 'pWebhooks', acts: STD, def: { action: 'alert' },
     opts: [['delwh', 'حذف الويب هوك غير المصرح نفسه', true]],
     desc: 'رسائل أي ويب هوك أنشأه غير موثوق (أو غير مضاف للقائمة المسموحة) تُحذف تلقائياً، ويشمل ذلك everyone و here والروابط.' },
-  impersonate: { name: 'انتحال الإدارة', en: 'Staff Impersonation', log: 'pImperson', acts: ['alert', 'rename', 'timeout', 'kick', 'ban'], def: { action: 'rename', sim: 85, nick: 'منتحل شخصية {num}' },
+  impersonate: { name: 'تقليد صاحب السيرفر', en: 'Owner Impersonation', log: 'pImperson', acts: ['alert', 'rename', 'timeout', 'kick', 'ban'], def: { action: 'timeout', sim: 85 },
     numsOnly: [['sim', 'نسبة التشابه المطلوبة %', 60, 100]],
-    opts: [['avatar', 'مطابقة الصورة (نفس الصورة أو شبيهة)', true], ['username', 'مطابقة اليوزر', true], ['name', 'مطابقة الاسم (الاسم المعروض / النك نيم)', true], ['trusted', 'حماية الموثوقين أيضاً (مو بس المالك)', false], ['staff', 'حماية الإداريين والمسؤولين', true]],
-    desc: 'يكشف من ينتحل المالك أو الإداريين: نفس الصورة أو الاسم أو اليوزر أو قريب جداً منها.' },
-  evasion: { name: 'التهرب من الباند', en: 'Ban Evasion', log: 'pEvasion', acts: ['alert', 'timeout', 'kick', 'ban'], def: { action: 'alert', days: 30, sim: 90 },
-    desc: 'حساب عمره أقل من 30 يوم وصورته أو اسمه يشبه محظور. ديسكورد ما يعطي البوتات الآيبي، فهذا كشف بالتشابه وممكن يغلط.' },
+    opts: [['avatar', 'مطابقة الصورة (نفس الصورة أو شبيهة)', true], ['username', 'مطابقة اليوزر', true], ['name', 'مطابقة الاسم (الاسم المعروض / النك نيم)', true], ['trusted', 'حماية الموثوقين أيضاً (مو بس المالك)', false]],
+    desc: 'يكشف الأعضاء اللي يقلدون صاحب السيرفر: نفس الصورة أو الاسم أو اليوزر أو قريب جداً منها.' },
   catch: { name: 'حماية المخترقين', en: 'Hacker Protection', log: 'pCatch', acts: ['alert', 'timeout', 'kick', 'softban', 'ban'], def: { action: 'ban', channels: [] },
     opts: [['dm', 'إرسال DM للشخص قبل العقوبة', true], ['timeoutFirst', 'تايم اوت ساعة فوراً قبل الطرد/الباند', true], ['forward', 'نسخة الرسالة والصور في اللوق', true], ['learn', 'حفظ بصمة صورة النصب لقاعدة AutoMod', true], ['warnMsg', 'رسالة التحذير وزر «المحظورين» داخل الروم', true], ['recent', 'مسح آخر 15 دقيقة فقط (بدل ساعة)', false], ['randname', 'تغيير اسم الروم يومياً عشوائياً', false]],
     desc: 'روم مخصص لصيد الحسابات المخترقة والبوتات غير المرغوبة: أي رسالة فيه (ولو نقطة) من غير موثوق = عقوبة فورية وتُحذف رسائله.' },
@@ -66,7 +64,6 @@ const GROUP_LOGS = {
   pWebhooks: { name: 'log-protect-webhooks', label: ':ic-shield: حماية: الويب هوك' },
   pImperson: { name: 'log-protect-impersonation', label: ':ic-shield: حماية: التقليد' },
   pCatch: { name: 'log-protect-hackers', label: ':ic-shield: حماية: المخترقين' },
-  pEvasion: { name: 'log-protect-ban-evasion', label: ':ic-shield: حماية: التهرب من الباند' },
   pServer: { name: 'log-protect-server', label: ':ic-shield: حماية: إعدادات السيرفر' },
 };
 const DANGEROUS = [
@@ -108,7 +105,7 @@ module.exports = function createCore(ctx) {
     raw.enabled = true; raw.allowBots = false;
     for (const k of KEYS) {
       const d = DEFS[k], cur = raw.cfg[k];
-      cur.on = true; cur.action = k === 'evasion' ? cur.action : 'ban'; // التشابه ممكن يغلط: ما نفرض باند
+      cur.on = true; cur.action = 'ban';
       if (d.nums) cur.limit = 1;
       if (d.revertLabel) cur.revert = true;
       for (const [id] of d.opts || []) cur[id] = true;
@@ -198,7 +195,7 @@ module.exports = function createCore(ctx) {
     }
     if (action === 'rename') {
       if (!m.manageable) return 'noperm';
-      try { await m.setNickname(String(P0.cfg.impersonate.nick || 'Impersonator').replaceAll('{num}', m.id.slice(-4)).slice(0, 32), reason); return 'ok'; } catch (e) { return String(e.message).slice(0, 80); }
+      try { await m.setNickname('Impersonator', reason); return 'ok'; } catch (e) { return String(e.message).slice(0, 80); }
     }
     return doAction(m, action, { reason, minutes: P0.timeoutMin });
   }
@@ -206,7 +203,7 @@ module.exports = function createCore(ctx) {
 
   /* ── اللوق ── */
   const logThrottle = new Map();
-  async function writeLog(guild, key, user, lines, color = 0xe74c3c, files) {
+  async function writeLog(guild, key, user, lines, color = 0x3a3a3a, files) {
     const d = DEFS[key];
     const tk = `${guild.id}:${user?.id}:${key}`;
     if (Date.now() - (logThrottle.get(tk) || 0) < 8000) return;

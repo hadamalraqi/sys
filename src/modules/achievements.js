@@ -105,7 +105,7 @@ module.exports = function initAchievements(D) {
     const has = (k) => { try { return fs.statSync(path.join(PROFILE_DIR, `${uid}.${k}.jpg`)).isFile(); } catch { return false; } };
     x.pfAv = has('a'); x.pfBn = has('b');
     const s = CS.styleOf(uid);
-    x.pfCl = s.c1 !== '#2a1f1a' || s.c2 !== '#43302a' || s.line !== '#c4826f' || s.num !== '#ffffff';
+    x.pfCl = s.c1 !== '#000000' || s.c2 !== '#141414' || s.line !== '#ffffff' || s.num !== '#ffffff';
     x.pfBg = !!s.img || !!s.shop;
     x.done = DEFS.filter((d) => !d.meta && d.val(u, x) >= d.goal).length;
     return { u, x };
@@ -210,7 +210,7 @@ module.exports = function initAchievements(D) {
       return `${head} **${s.d.name}** — ${s.d.desc}\n${prog} • 🪙 +${lvNum(s.d.reward)}`;
     });
     const readyCat = st.filter((s) => s.ready && (cat === 'all' || s.d.cat === cat)).length;
-    const box = new ContainerBuilder().setAccentColor(readyCat ? 0xf5a623 : 0x5865f2)
+    const box = new ContainerBuilder().setAccentColor(readyCat ? 0x999999 : 0xffffff)
       .addTextDisplayComponents(new TextDisplayBuilder().setContent(
         `## 🏆 الإنجازات\n🪙 نقاطك: **${lvNum(inf.coins)}** • ✅ مكتمل: **${inf.done}/${inf.total}** • 🎁 جاهز: **${inf.ready}** • 🌍 ترتيبك: **${inf.rank ? '#' + lvNum(inf.rank) : 'غير مصنف'}**\n-# الإنجازات ونقاطها موحّدة لكل السيرفرات${note ? '\n' + note : ''}`))
       .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
@@ -236,7 +236,7 @@ module.exports = function initAchievements(D) {
       const text = got.length
         ? `## ✅ تم الاستلام!\n🎁 استلمت **${got.length}** إنجاز • **+${lvNum(sum)}** 🪙\n\n💰 مجموع نقاطك الآن: **${lvNum(inf.coins)}** 🪙\n🌍 ترتيبك العالمي: **${inf.rank ? '#' + lvNum(inf.rank) : 'غير مصنف'}**\n-# تقدر تصرف نقاطك بمتجر الخلفيات: زر «تخصيص» تحت !profile`
         : '⚠️ المكافآت هذي استلمتها من قبل.';
-      return void (await i.update({ components: [new ContainerBuilder().setAccentColor(got.length ? 0x3fb871 : 0x6b7280).addTextDisplayComponents(new TextDisplayBuilder().setContent(text))], flags: V2 }));
+      return void (await i.update({ components: [new ContainerBuilder().setAccentColor(got.length ? 0xffffff : 0x999999).addTextDisplayComponents(new TextDisplayBuilder().setContent(text))], flags: V2 }));
     }
     if (i.user.id !== uid) return void (await i.reply({ content: '🔒 هذي لوحة إنجازات شخص ثاني، اكتب `!achievements` لفتح لوحتك.', flags: EPHEMERAL }));
     const okCat = cat === 'all' || CATS.some((c) => c[0] === cat) ? cat : 'all';

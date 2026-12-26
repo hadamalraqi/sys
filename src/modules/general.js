@@ -18,7 +18,7 @@ const {
 module.exports = function initGeneral({ client, log, DATA_DIR, deps }) {
   const FILE = path.join(DATA_DIR, 'general.json');
   const EPH = MessageFlags.Ephemeral, V2 = MessageFlags.IsComponentsV2;
-  const COLOR = 0xe8642c, RED = 0xe74c3c, GREEN = 0x2ecc71, YELLOW = 0xf1c40f;
+  const COLOR = 0xffffff, RED = 0x3a3a3a, GREEN = 0xffffff, YELLOW = 0x999999;
   const MAX_IMG = 10 * 1048576;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const safe = (fn) => (...a) => Promise.resolve(fn(...a)).catch((e) => log('general', e.stack || e.message));
@@ -124,7 +124,7 @@ module.exports = function initGeneral({ client, log, DATA_DIR, deps }) {
   const row = (...c) => new ActionRowBuilder().addComponents(...c);
   const btn = (id, label, style = ButtonStyle.Secondary, dis = false) => new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style).setDisabled(!!dis);
   const pay = (b) => ({ components: [b], flags: V2, allowedMentions: { parse: [] } });
-  const ver = () => deps.ver?.() || 'Kfo sys';
+  const ver = () => deps.ver?.() || 'Fyora studio';
   function card({ color = COLOR, title, lines = [], rows = [], thumb }) {
     const b = new ContainerBuilder().setAccentColor(color);
     b.addTextDisplayComponents(Tx(`## ${title}`)).addSeparatorComponents(SEP());

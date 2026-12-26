@@ -1,5 +1,4 @@
 'use strict';
-const LOGLANG = require('./loglang');
 /* ═════════════ الرتب المحمية (rolelock.js) ═════════════
  * مجموعات رتب محمية: ما أحد يعطي/يسحب الرتبة إلا «المصرّح لهم» (أعضاء أو رتب) — حتى مالك السيرفر ما يقدر.
  *  - القفل المسبق: أوامر البوت (!role / !temprole / !roleall / الأوامر المخصصة / !rcreate / !myrole ...) وقوائم الرتب (رياكشن/ألوان)
@@ -20,10 +19,10 @@ const {
 } = require('discord.js');
 const ctx = require('./actorctx');
 
-module.exports = function initRoleLock({ client, log, trust, DATA_DIR, slash, langOf }) {
+module.exports = function initRoleLock({ client, log, trust, DATA_DIR, slash }) {
   const FILE = path.join(DATA_DIR, 'rolelock.json');
   const EPH = MessageFlags.Ephemeral, V2 = MessageFlags.IsComponentsV2;
-  const COLOR = 0xe8642c, RED = 0xe74c3c, GREEN = 0x2ecc71;
+  const COLOR = 0xffffff, RED = 0x3a3a3a, GREEN = 0xffffff;
   const NOPING = { parse: [], repliedUser: false };
   const TXT = [ChannelType.GuildText, ChannelType.GuildAnnouncement];
   const MAX_GROUPS = 25;
@@ -184,7 +183,7 @@ module.exports = function initRoleLock({ client, log, trust, DATA_DIR, slash, la
       if (none && NONE.includes(l)) return { value: null, none: true };
       const r = await parse(txt);
       if (r.ok) return { value: r.value };
-      await chan.send(msgCard(0xf1c40f, '⚠️ إدخال غير صالح', r.err));
+      await chan.send(msgCard(0x999999, '⚠️ إدخال غير صالح', r.err));
     }
     return { end: 'cancel' };
   }
@@ -217,7 +216,7 @@ module.exports = function initRoleLock({ client, log, trust, DATA_DIR, slash, la
     ];
     return w.mode === 'mcol' ? all.filter((s) => ['roles', 'users', 'log'].includes(s.key)) : all;
   }
-  const endMsg = { cancel: msgCard(RED, '❌ تم الإلغاء', 'تم إلغاء العملية.'), timeout: msgCard(0xf1c40f, '⌛ انتهت المهلة', 'أُلغيت العملية. اكتب الأمر من جديد.'), dead: null };
+  const endMsg = { cancel: msgCard(RED, '❌ تم الإلغاء', 'تم إلغاء العملية.'), timeout: msgCard(0x999999, '⌛ انتهت المهلة', 'أُلغيت العملية. اكتب الأمر من جديد.'), dead: null };
 
   /* يبدأ معالج جديد (يلغي أي معالج قديم لنفس الشخص) */
   function startWizard(g, uid, mode, draft) {
@@ -300,8 +299,8 @@ module.exports = function initRoleLock({ client, log, trust, DATA_DIR, slash, la
     if (!i.guild || !i.customId?.startsWith('rl:')) return;
     const [, act, uid, gidArg] = i.customId.split(':'), g = i.guild;
     if (i.user.id !== uid) return void await i.reply({ ...msgCard(RED, '🔒 مو لك', 'هذي اللوحة لصاحبها. اكتب `!col` (أو `!mcol`) لفتح لوحتك.'), flags: EPH | V2 });
-    const warn = (c) => i.reply({ ...msgCard(0xf1c40f, '⚠️ تنبيه', c), flags: EPH | V2 });
-    const gone = msgCard(0xf1c40f, '⌛ انتهت الجلسة', 'اكتب الأمر من جديد.');
+    const warn = (c) => i.reply({ ...msgCard(0x999999, '⚠️ تنبيه', c), flags: EPH | V2 });
+    const gone = msgCard(0x999999, '⌛ انتهت الجلسة', 'اكتب الأمر من جديد.');
     const master = () => isMaster(g, uid);
 
     /* — لوحة !col — */
@@ -387,17 +386,16 @@ module.exports = function initRoleLock({ client, log, trust, DATA_DIR, slash, la
     }
     return null;
   }
-  const LANG = (gid) => langOf?.(gid) || 'ar';
   async function sendLog(g, grp, box) {
     const ch = grp.log && g.channels.cache.get(grp.log);
-    if (ch?.isTextBased?.()) await ch.send(pay(LOGLANG(box, LANG(g.id)))).catch((e) => log('rolelock-log', e.message));
+    if (ch?.isTextBased?.()) await ch.send(pay(box)).catch((e) => log('rolelock-log', e.message));
   }
   const when = () => `<t:${Math.floor(Date.now() / 1000)}:F> • <t:${Math.floor(Date.now() / 1000)}:R>`;
   const warned = new Map();
   async function warnNoAudit(g, grp) {
     const k = `${g.id}:${grp.id}`; if (Date.now() - (warned.get(k) || 0) < 30 * 60000) return;
     warned.set(k, Date.now());
-    await sendLog(g, grp, card({ color: 0xf1c40f, title: '⚠️ تنبيه الرتب المحمية', lines: [`البوت يحتاج صلاحية **View Audit Log** لمعرفة من أعطى/سحب الرتبة. بدونها ما يقدر يحمي مجموعة **${grp.name}**.`] }));
+    await sendLog(g, grp, card({ color: 0x999999, title: '⚠️ تنبيه الرتب المحمية', lines: [`البوت يحتاج صلاحية **View Audit Log** لمعرفة من أعطى/سحب الرتبة. بدونها ما يقدر يحمي مجموعة **${grp.name}**.`] }));
   }
 
   async function onChange(g, member, grp, rid, kind) {
@@ -418,7 +416,7 @@ module.exports = function initRoleLock({ client, log, trust, DATA_DIR, slash, la
     try { await ctx.system(() => (add ? member.roles.remove(rid, reason) : member.roles.add(rid, reason))); res = 'ok'; }
     catch (x) { res = x.code === 50013 ? 'ما عندي صلاحية — رتبة البوت لازم تكون أعلى من الرتبة المحمية' : String(x.message || x).slice(0, 100); }
     await sendLog(g, grp, card({
-      color: res === 'ok' ? RED : 0xf1c40f, title: '🚫 محاولة غير مصرّح بها',
+      color: res === 'ok' ? RED : 0x999999, title: '🚫 محاولة غير مصرّح بها',
       lines: [...who, `⚙️ **الفعل:** ${add ? 'إعطاء رتبة محمية' : 'سحب رتبة محمية'}`,
         `${res === 'ok' ? '✅' : '❌'} **النتيجة:** ${res === 'ok' ? (add ? 'تم سحب الرتبة من العضو' : 'تمت إعادة الرتبة للعضو') : res}`], foot: when(),
     }));
@@ -537,7 +535,7 @@ module.exports = function initRoleLock({ client, log, trust, DATA_DIR, slash, la
       const had = grp.roles.includes(r.id), a = grp.authRoles.includes(r.id);
       if (!had && !a) continue;
       grp.roles = grp.roles.filter((x) => x !== r.id); grp.authRoles = grp.authRoles.filter((x) => x !== r.id); save();
-      await sendLog(r.guild, grp, card({ color: 0xf1c40f, title: '🗑️ رتبة محمية انحذفت', lines: [`📁 **المجموعة:** ${grp.name}`, `🏷️ \`${r.name}\` \`${r.id}\`\n${had ? 'أُزيلت من الرتب المحمية.' : 'أُزيلت من الرتب المصرّح لها.'}${had && !grp.roles.length ? '\n⚠️ المجموعة ما عاد فيها رتب محمية.' : ''}`], foot: when() }));
+      await sendLog(r.guild, grp, card({ color: 0x999999, title: '🗑️ رتبة محمية انحذفت', lines: [`📁 **المجموعة:** ${grp.name}`, `🏷️ \`${r.name}\` \`${r.id}\`\n${had ? 'أُزيلت من الرتب المحمية.' : 'أُزيلت من الرتب المصرّح لها.'}${had && !grp.roles.length ? '\n⚠️ المجموعة ما عاد فيها رتب محمية.' : ''}`], foot: when() }));
     }
   }));
   /* روم اللوق انحذف */
