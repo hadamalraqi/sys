@@ -47,6 +47,7 @@ let PROT = null; // حماية السيرفر (modules/protection) — تُحم�
 let CMD = null; // نظام !cmd (ملف cmd.js) — يُحمَّل في آخر الملف
 let RX = null;  // رتب التفاعلات + الرياكشن التلقائي (modules/reactions.js) — يُحمَّل في آخر الملف
 let RL = null;  // الرتب المحمية (modules/rolelock.js) — تُحمَّل في آخر الملف
+let PG = null;  // حماية الأوفلاين والمتصفح (modules/presenceguard.js)
 let PLG = null; // توثيق العقوبات (modules/punishlog.js) — يُحمَّل في آخر الملف
 let RC = null;  // رتب الألوان (modules/colors.js) — يُحمَّل في آخر الملف
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -576,8 +577,8 @@ function findInviter(g) {
 }
 
 /* ───────────── لوق دخول البوت لسيرفر جديد ───────────── */
-const LOG_CHANNEL = process.env.LOG_CHANNEL || '1551078016749150329';
-const STREAM_URL = process.env.STREAM_URL || 'https://www.twitch.tv/fyora'; // لازم رابط Twitch أو YouTube
+const LOG_CHANNEL = process.env.LOG_CHANNEL || null; // فاضي = لا يرسل شي
+const STREAM_URL = process.env.STREAM_URL || 'https://www.twitch.tv/kfo'; // لازم رابط Twitch أو YouTube
 
 async function guildLink(g) {
   if (g.vanityURLCode) return `https://discord.gg/${g.vanityURLCode}`;
@@ -596,6 +597,7 @@ async function whoAdded(g) {
   return e?.executor || null;
 }
 async function logGuildJoin(g) {
+  if (!LOG_CHANNEL) return;
   const ch = await client.channels.fetch(LOG_CHANNEL).catch(() => null);
   if (!ch) return log('log channel not found');
   const [owner, adder, link] = await Promise.all([g.fetchOwner().catch(() => null), whoAdded(g), guildLink(g)]);
@@ -616,6 +618,7 @@ async function logGuildJoin(g) {
 }
 
 /* ───────────── نظام اللوقات ───────────── */
+const LOGLANG = require('./modules/loglang');
 const LOG_TYPES = {
   memberJoin: { name: 'log-member-join', label: ':ic-inbox: دخول الأعضاء' },
   memberLeave: { name: 'log-member-leave', label: ':ic-outbox: مغادرة الأعضاء' },
@@ -701,7 +704,7 @@ async function sendLog(g, key, box, files) {
   const ch = g.channels.cache.get(c.logs.ch[key]) || await g.channels.fetch(c.logs.ch[key]).catch((e) => (e.code === 10003 ? 'gone' : null));
   if (ch === 'gone') { delete c.logs.ch[key]; c.logs.on[key] = false; save(); return; } // إصلاح تلقائي
   if (!ch) return;
-  await ch.send({ components: [box], flags: MessageFlags.IsComponentsV2, files: files || [], allowedMentions: { parse: [] } }).catch((e) => log('logsend', e.message));
+  await ch.send({ components: [LOGLANG(box, GS.langOf(g.id))], flags: MessageFlags.IsComponentsV2, files: files || [], allowedMentions: { parse: [] } }).catch((e) => log('logsend', e.message));
 }
 async function auditFind(g, type, targetId, wait = true) {
   if (!g.members.me?.permissions.has(P.ViewAuditLog)) return null;
@@ -853,7 +856,7 @@ async function logRole(member, rid, ok, reason, detail) {
   }));
 }
 async function logRoleDiff(o, n) {
-  if (o.partial || !n.guild) return;
+  if (o.partial || !n.guild || PG?.isOwnChange(n.guild.id, n.id)) return;
   const g = n.guild, c = get(g.id);
   if (!c.logs.on.roles || !c.logs.ch.roles || logBusy(g)) return;
   const added = n.roles.cache.filter((r) => !o.roles.cache.has(r.id));
@@ -1008,7 +1011,7 @@ MessagePayload.prototype.resolveBody = function () {
 
 /* ───────────── البوت ───────────── */
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildInvites, GatewayIntentBits.GuildModeration, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildMessageReactions, GatewayIntentBits.GuildExpressions],
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildInvites, GatewayIntentBits.GuildModeration, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildMessageReactions, GatewayIntentBits.GuildExpressions, ...(process.env.NO_PRESENCE ? [] : [GatewayIntentBits.GuildPresences])],
   partials: [Partials.GuildMember, Partials.User, Partials.Message, Partials.Channel, Partials.Reaction], // عشان تظهر مغادرة الأعضاء غير المخزّنين
 });
 client.setMaxListeners(0); // البوت فيه معالجات كثيرة للرسائل والتفاعلات (بدون تحذير MaxListeners)
@@ -1021,7 +1024,7 @@ client.once(Events.ClientReady, () => {
   console.log(`[ready] ${client.user.tag} جاهز`);
   client.user.setPresence({
     status: 'dnd',
-    activities: [{ name: '!admin | fyora store', type: ActivityType.Streaming, url: STREAM_URL }],
+    activities: [{ name: '!admin | Kfo sys', type: ActivityType.Streaming, url: STREAM_URL }],
   });
   client.guilds.cache.forEach(loadInvites);
   syncIcons().catch((e) => log('icons', e.message));
@@ -1044,12 +1047,13 @@ client.on(Events.GuildMemberAdd, async (m) => {
   let removed = null;
   try { removed = (await protectJoin(m)) || (await checkAge(m)); } catch (e) { log('protect', e.message); }
   if (removed) return void logMemberJoin(m, null, false).catch((e) => log('log', e.message));
-  queueRole(m); // الرتبة أولاً ومستقلة عن الترحيب
+  if (!CMD?.isPrisoned?.(m.guild.id, m.id)) queueRole(m); // المسجون ما ياخذ الرتبة التلقائية
+  // الرتبة أولاً ومستقلة عن الترحيب
   sendWelcome(m).catch((e) => log('join', e.message));
 });
 // عضو اجتاز شاشة القبول (pending) → تأكد من الرتبة
 client.on(Events.GuildMemberUpdate, (o, n) => {
-  if (o.pending && !n.pending) queueRole(n);
+  if (o.pending && !n.pending && !CMD?.isPrisoned?.(n.guild.id, n.id)) queueRole(n);
   logRoleDiff(o, n).catch((e) => log('log', e.message));
   logTimeoutDiff(o, n).catch((e) => log('log', e.message));
 });
@@ -1677,7 +1681,7 @@ client.on(Events.MessageBulkDelete, async (msgs, channel) => {
     });
     let files = [];
     if (items.length) {
-      const r = BL.record({ g, channel, byText: by.replace(/<@!?(\d+)>/g, '$1').replace(/`/g, ''), items });
+      const r = BL.record({ g, channel, byText: by.replace(/<@!?(\d+)>/g, '$1').replace(/`/g, ''), items, lang: GS.langOf(g.id) });
       box.addFileComponents(r.file).addActionRowComponents(r.row);
       files = [r.att];
     }
@@ -2507,6 +2511,7 @@ async function lvApplyRewards(member, type, level, L0) {
   } catch (e) { log('lvl-rw', e.message); }
 }
 const lvCooldown = new Map();
+const FARM = require('./modules/antifarm'); // منع السبام في احتساب الـXP
 const lvUser = (gid, uid) => ((lvDb[gid] ||= {})[uid] ||= { t: 0, v: 0 });
 async function lvBuild(member, type, o, oldL, newL, xp) {
   const text = lvFill(o.msg, member, { old_level: oldL, new_level: newL, type: LV_T[type], xp });
@@ -2521,7 +2526,7 @@ async function lvBuild(member, type, o, oldL, newL, xp) {
     const em = new EmbedBuilder().setColor(clr).setAuthor({ name: member.displayName, iconURL: member.displayAvatarURL() })
       .setTitle(`${voice ? ':ic-mic:' : ':ic-chat:'} Level Up!`).setDescription(text.slice(0, 3500)).setThumbnail(member.displayAvatarURL({ size: 256 }))
       .addFields({ name: 'المستوى', value: `\`${oldL}\` ➜ \`${newL}\``, inline: true }, { name: 'النوع', value: LV_T[voice ? 'voice' : 'text'], inline: true }, { name: 'الخبرة XP', value: `\`${lvNum(xp)}\``, inline: true })
-      .setFooter({ text: `${member.guild.name} • fyora studio` }).setTimestamp();
+      .setFooter({ text: `${member.guild.name} • Kfo sys` }).setTimestamp();
     return { content: `<@${member.id}>`, embeds: [em], allowedMentions: allowed };
   }
   if (o.fmt === 'text') return { content: text.slice(0, 2000), allowedMentions: allowed };
@@ -2553,7 +2558,8 @@ const lvLast = new Map(); // آخر روم كتب فيه العضو (حتى نر
 client.on(Events.MessageCreate, async (msg) => {
   try {
     if (!msg.guild || msg.author.bot || !msg.member) return;
-    ACH.onMessage(msg);                                  // عدّاد الإنجازات العالمي (رسائل • منشن • ردود • ميديا • أيام)
+    const rate = FARM(msg);
+    if (rate === 'ok' || (rate === 'low' && msg.attachments.size)) ACH.onMessage(msg); // عدّاد الإنجازات العالمي (رسائل • منشن • ردود • ميديا • أيام)
     const c = get(msg.guild.id), L0 = lvCfg(c);
     const cmd = msg.content.trim().toLowerCase();
     const key = cmd === L0.cmd.rank.name ? 'rank' : cmd === L0.cmd.top.name ? 'top' : (CMD?.keyOf(msg) || null); // + اختصارات !cmd
@@ -2563,7 +2569,7 @@ client.on(Events.MessageCreate, async (msg) => {
     /* XP كتابي */
     const k = msg.guild.id + msg.author.id, now = Date.now();
     if (L0.text.on || L0.voice.on) {
-      if (now - (lvCooldown.get(k) || 0) >= L0.cooldown * 1000 && msg.content.length >= 3) {
+      if (now - (lvCooldown.get(k) || 0) >= L0.cooldown * 1000 && rate === 'ok') {
         lvCooldown.set(k, now);
         if (lvCooldown.size > 5000) for (const [kk, t] of lvCooldown) if (now - t > 120000) lvCooldown.delete(kk);
         lvLast.set(msg.author.id + msg.guild.id, msg.channel); if (lvLast.size > 3000) lvLast.delete(lvLast.keys().next().value);
@@ -2895,8 +2901,10 @@ setInterval(() => {
       for (const ch of g.channels.cache.values()) {
         if (!ch.isVoiceBased?.()) continue;
         const ms = ch.members.filter((m) => !m.user.bot);
-        if (ms.size < 2) continue;
-        for (const m of ms.values()) if (!m.voice.selfMute && !m.voice.selfDeaf && !m.voice.serverMute && !m.voice.serverDeaf) lvGain(m, 'voice', L0.voiceXp, ch).catch(() => {});
+        if (ch.id === g.afkChannelId) continue;
+        const active = ms.filter((m) => !m.voice.selfMute && !m.voice.selfDeaf && !m.voice.serverMute && !m.voice.serverDeaf);
+        if (active.size < 2) continue; // لازم اثنين فاعلين على الأقل (حساب ثاني مكتوم ما ينحسب)
+        for (const m of active.values()) lvGain(m, 'voice', L0.voiceXp, ch).catch(() => {});
       }
     }
   } catch (e) { log('lvl-voice', e.message); }
@@ -3109,7 +3117,7 @@ const MAIN_MENU = [
 ];
 
 /* ═════════════ لوحات V2 الجديدة: !admin (كل اللوحة) • !welcome (الترحيب فقط) ═════════════ */
-const PANEL_VER = `Fyora studio • v${require('../package.json').version}`; // يتبع version في package.json تلقائياً
+const PANEL_VER = `Kfo sys • v${require('../package.json').version}`; // يتبع version في package.json تلقائياً
 const pT = (t) => new TextDisplayBuilder().setContent(t);
 const pSep = (div = true) => new SeparatorBuilder().setDivider(div).setSpacing(SeparatorSpacingSize.Small);
 function studioPanel({ title, intro, stat, menuId, ph, options, alerts, lines, note, image }) {
@@ -3249,7 +3257,8 @@ async function welcomePanel(guild, user) {
 
 
 process.on('unhandledRejection', (e) => log('unhandledRejection', e?.message || e));
-process.on('uncaughtException', (e) => log('uncaughtException', e?.message || e));
+/* أي خطأ قاتل → نحفظ البيانات ونطلع، والمشغّل (index.js) يشغّل البوت من جديد */
+process.on('uncaughtException', (e) => { log('uncaughtException', e?.stack || e); die(exitCodeFor(e)); });
 client.on('error', (e) => log('client', e.message));
 const TRUST = require('./modules/trust')({ DATA_DIR, log });
 const SLASH = require('./commands/slash')({ client, log, DATA_DIR }); // أوامر السلاش: كل الملفات تسجّل أوامرها هنا
@@ -3259,10 +3268,14 @@ PROT = require('./modules/protection')({
   client, DATA_DIR, log, slash: SLASH, trust: TRUST, get, save, sendLog, card, ts, uline, who, avatarURL, iconURL, row, EPHEMERAL,
   setupLogs, registerLogs: (types) => Object.assign(EXTRA_LOG_TYPES, types), allLogTypes, setupBusy,
   doAction, dhashes, ham, fetchBuf, enqueue, isOverloaded, loadImage, silentLeaves,
+  isStashedStaff: (gid, uid) => !!PG?.has(gid, uid),
 });
+PG = require('./modules/presenceguard')({ client, DATA_DIR, log, trust: TRUST, slash: SLASH, sendLog, card, who, avatarURL, langOf: (gid) => GS.langOf(gid), get });
+require('./modules/keeppunish')({ client, DATA_DIR, log });
+require('./modules/jaillock')({ client, DATA_DIR, log, sendLog, card, who, avatarURL, langOf: (gid) => GS.langOf(gid) });
 RX = require('./modules/reactions')({ client, log, get, save, raw: (gid) => db[gid] });
 RC = require('./modules/colors')({ client, log, raw: (gid) => db[gid], save, DATA_DIR, fetchBuf, enqueue });
-RL = require('./modules/rolelock')({ client, log, trust: TRUST, DATA_DIR, slash: SLASH }); // الرتب المحمية (!col / !mcol)
+RL = require('./modules/rolelock')({ client, log, trust: TRUST, DATA_DIR, slash: SLASH, langOf: (gid) => GS.langOf(gid) }); // الرتب المحمية (!col / !mcol)
 PLG = require('./modules/punishlog')({ client, log, trust: TRUST, DATA_DIR });   // توثيق العقوبات (!admin ← توثيق العقوبات)
 
 /* حذف بيانات سيرفر كامل (الإعدادات العامة ← حذف بيانات السيرفر • لصاحب السيرفر فقط) — بيانات البوت فقط، ما يلمس رتب/رومات ديسكورد */
@@ -3275,7 +3288,7 @@ async function purgeGuild(gid) {
   try { ACT.purge(gid); } catch (e) { log('purge-activity', e.message); }
   out.push(L('اللفل والإحصاءات', 'Levels and stats'));
   try { fs.rmSync(bgPath(gid), { force: true }); bgCache.delete(gid); } catch (e) { log('purge-bg', e.message); }
-  for (const [name, fn] of [['colors', () => RC?.purge?.(gid)], ['protection', () => PROT?.purge?.(gid)], ['rolelock', () => RL?.purge?.(gid)], ['punishlog', () => PLG?.purge?.(gid)], ['punishadmins', () => CMD?.punishAdmins?.purge?.(gid)], ['cmd', () => CMD?.purge?.(gid)], ['trust', () => TRUST.purge(gid)]]) {
+  for (const [name, fn] of [['colors', () => RC?.purge?.(gid)], ['protection', () => PROT?.purge?.(gid)], ['rolelock', () => RL?.purge?.(gid)], ['punishlog', () => PLG?.purge?.(gid)], ['punishadmins', () => CMD?.punishAdmins?.purge?.(gid)], ['cmd', () => CMD?.purge?.(gid)], ['presence', () => PG?.purge?.(gid)], ['trust', () => TRUST.purge(gid)]]) {
     try { fn(); } catch (e) { log('purge-' + name, e.message); }
   }
   out.push(L('حماية السيرفر • الرتب المحمية • الموثوقون', 'Server protection • Protected roles • Trusted list'), L('إعدادات الأوامر • العقوبات • السجن • الأدوات', 'Command settings • Moderation • Prison • Tools'));
@@ -3302,9 +3315,25 @@ SLASH.panel('colors', 'لوحة رتب الألوان (للمشرفين)', (msg)
 /* حفظ البيانات: مزامنة مع PostgreSQL + حفظ أخير عند إيقاف/إعادة نشر Railway */
 const flushStore = PGS.urlOf() ? PGS.startSync(DATA_DIR, log) : null;
 let stopping = false;
+/* 42 = Presence Intent غير مفعّل: المشغّل يعيد التشغيل بدونه */
+function exitCodeFor(e) { return !process.env.NO_PRESENCE && /disallowed intent/i.test(String(e?.message || e)) ? 42 : 1; }
+function die(code) {
+  if (stopping) return; stopping = true;
+  setTimeout(() => process.exit(code), 8000);
+  setTimeout(async () => { try { if (flushStore) await flushStore(); } finally { process.exit(code); } }, 1500);
+}
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => {
   if (stopping) return; stopping = true;
   setTimeout(() => process.exit(0), 9000).unref();
   setTimeout(async () => { if (flushStore) await flushStore(); process.exit(0); }, 1500); // مهلة حتى تنكتب الملفات المؤجلة
 });
-client.login(process.env.TOKEN);
+client.on(Events.Invalidated, () => { log('الجلسة انتهت (invalidated) — إعادة تشغيل'); die(1); });
+let downSince = Date.now();
+setInterval(() => {
+  if (client.ws.status === 0) downSince = 0;
+  else if (!downSince) downSince = Date.now();
+  else if (Date.now() - downSince > 5 * 60000) { log('البوت مفصول عن ديسكورد أكثر من 5 دقائق — إعادة تشغيل'); die(1); }
+}, 30000).unref();
+const beat = () => { if (process.connected) process.send('hb', () => {}); };
+beat(); setInterval(beat, 10000).unref();
+client.login(process.env.TOKEN).catch((e) => { log('login', e?.message || e); die(exitCodeFor(e)); });

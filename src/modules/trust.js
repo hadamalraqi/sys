@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 
 /* مالك البوت الأساسي: موثوق دائماً بكل سيرفر، يتحكم بكل أوامر ولوحات البوت، ومحمي من كل أوامر العقوبات. */
-const BOT_OWNERS = new Set(['1571257584881639535']);
+const BOT_OWNERS = new Set(String(process.env.BOT_OWNERS || '').split(/[\s,]+/).filter((x) => /^\d{17,20}$/.test(x)));
 
 module.exports = function initTrust({ DATA_DIR, log = () => {} }) {
   const FILE = path.join(DATA_DIR, 'trust.json');

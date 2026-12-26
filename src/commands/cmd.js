@@ -1130,8 +1130,9 @@ module.exports = function initCmd(ctx) {
 
   /* ── نظام العقوبات (mod.js) ── */
   const MODX = require('./mod')({
+    lang,
     client, DATA_DIR, log, DEFS, CATS, RUN, P, Events, cfgOf, card, payload, notice, say, failR, refUser, isAdmin,
-    COLOR, ts, saveLater, row, ButtonBuilder, ButtonStyle, ModalBuilder, textInput, StringSelectMenuBuilder, UserSelectMenuBuilder, trust, icon, radmins, hist: HIST, okR, yelR,
+    COLOR, ts, saveLater, row, ButtonBuilder, ButtonStyle, ModalBuilder, textInput, StringSelectMenuBuilder, UserSelectMenuBuilder, trust, icon, radmins, lang, hist: HIST, okR, yelR,
   });
 
   /* ── أوامر السجن (prison.js) ── */
@@ -1378,6 +1379,7 @@ module.exports = function initCmd(ctx) {
   client.on(Events.GuildCreate, (g) => ensureBase(g).catch(() => {}));
 
   return {
+    isPrisoned: (gid, uid) => PRX.isPrisoned(gid, uid),
     recordJoin, recordLeave, gate, invStats, marryOf, // marryOf: يستخدمه profile.js لعرض الزواج
     count: () => Object.keys(DEFS).length,
     // حذف بيانات سيرفر كامل (من الإعدادات العامة)

@@ -26,7 +26,7 @@ module.exports = function initPanel({ client, core, ctx }) {
       else if (p instanceof SeparatorBuilder) box.addSeparatorComponents(p);
       else box.addTextDisplayComponents(p);
     }
-    box.addSeparatorComponents(SEP(false)).addTextDisplayComponents(T(`-# fyora studio • protection v${VERSION}`));
+    box.addSeparatorComponents(SEP(false)).addTextDisplayComponents(T(`-# Kfo sys • protection v${VERSION}`));
     return { components: [box], flags: V2, allowedMentions: { parse: [] } };
   };
 
@@ -83,7 +83,7 @@ module.exports = function initPanel({ client, core, ctx }) {
       `**العقوبة:** ${key === 'bots' ? 'البوت: باند ثابت • الشخص: ' : ''}${ACTS[d.action]}`,
     ];
     if (def.nums) lines.push(`**الحد:** \`${d.limit}\` خلال \`${d.seconds}\` ثانية`);
-    if (key === 'impersonate') lines.push(`**نسبة التشابه:** \`${d.sim}%\``);
+    if (key === 'impersonate') lines.push(`**نسبة التشابه:** \`${d.sim}%\``, `**الاسم اللي ينحط للمنتحل:** \`${d.nick}\``);
     if (def.revertLabel) lines.push(`**${def.revertLabel}:** ${st(d.revert)}`);
     for (const [id, label] of def.opts || []) lines.push(`${st(d[id])} ${label}`);
     lines.push(`**الاستثناءات:** أشخاص \`${d.ex.users.length}\` • رتب \`${d.ex.roles.length}\`${core.CH_KEYS.includes(key) ? ` • رومات \`${d.ex.channels.length}\`` : ''}`);
@@ -97,6 +97,7 @@ module.exports = function initPanel({ client, core, ctx }) {
     if (def.nums || def.numsOnly) b.push(btn(`pr:n:${key}`, ':ic-gear: تعديل الأرقام', ButtonStyle.Primary));
     if (def.revertLabel) b.push(btn(`pr:rv:${key}`, `${d.revert ? ':ic-noentry: إيقاف' : ':ic-check: تفعيل'} التراجع التلقائي`));
     b.push(btn(`pr:ex:${key}`, ':ic-users: الاستثناءات', ButtonStyle.Primary));
+    if (key === 'impersonate') b.push(btn('pr:nk:impersonate', ':ic-pencil: اسم العقوبة', ButtonStyle.Primary));
     if (key === 'catch') b.push(btn('pr:hp:catch', ':ic-pin: رومات الحماية', ButtonStyle.Primary));
     if (key === 'webhookMsg') b.push(btn('pr:wl', ':ic-link: الويب هوك المسموحة', ButtonStyle.Primary));
     parts.push(row(...b.slice(0, 5)));
@@ -187,6 +188,7 @@ module.exports = function initPanel({ client, core, ctx }) {
           if (key === 'impersonate') d.sim = num(i, 'sim', 60, 100, d.sim);
           save(); return void await upd(i, detail(g, key, ':ic-check: تم الحفظ.'));
         }
+        if (kind === 'nk') { const d1 = P0.cfg.impersonate; d1.nick = i.fields.getTextInputValue('v').trim().slice(0, 32) || d1.nick; save(); return void await upd(i, detail(g, 'impersonate', ':ic-check: تم الحفظ.')); }
         if (kind === 'tm') { P0.timeoutMin = num(i, 'v', 1, 40320, P0.timeoutMin); save(); return void await upd(i, home(g, ':ic-check: تم الحفظ.')); }
         if (kind === 'wl') {
           const ids = (s) => s.split(/[\s,،]+/).filter((x) => /^\d{17,20}$/.test(x));
@@ -237,6 +239,8 @@ module.exports = function initPanel({ client, core, ctx }) {
           row(new TextInputBuilder().setCustomId('rem').setLabel('آيديات ويب هوك للحذف من القائمة').setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(1000))));
       }
       if (!def) return;
+      if (kind === 'nk') return void i.showModal(new ModalBuilder().setCustomId('pr:nk').setTitle('اسم المنتحل').addComponents(
+        row(new TextInputBuilder().setCustomId('v').setLabel('الاسم ({num} = رقم مميز)').setStyle(TextInputStyle.Short).setValue(String(d.nick)).setMaxLength(32).setRequired(true))));
       if (kind === 'd') return void await upd(i, detail(g, key));
       if (kind === 'hp') return void await upd(i, trapPanel(g));
       if (kind === 'hpc') {

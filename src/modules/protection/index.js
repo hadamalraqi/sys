@@ -14,7 +14,7 @@ module.exports = function initProtection(ctx) {
   const core = createCore(ctx);
   ctx.registerLogs(core.GROUP_LOGS);
   const args = { client: ctx.client, core, ctx };
-  const parts = ['./guards-nuke', './guards-access', './guards-impersonate', './guards-catch'];
+  const parts = ['./guards-nuke', './guards-access', './guards-impersonate', './guards-catch', './guards-evasion'];
   for (const p of parts) { try { require(p)(args); } catch (e) { ctx.log('protection init ' + p, e.message); } }
   const ui = require('./panel')(args);
   const status = (g) => { const P0 = core.cfgOf(g.id); return { enabled: P0.enabled, on: core.KEYS.filter((k) => P0.cfg[k].on).length, total: core.KEYS.length, missing: ui.missing(g) }; };

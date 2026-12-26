@@ -1,4 +1,5 @@
 'use strict';
+const LOGLANG = require('./loglang');
 /* ═════════════ الرتب المحمية (rolelock.js) ═════════════
  * مجموعات رتب محمية: ما أحد يعطي/يسحب الرتبة إلا «المصرّح لهم» (أعضاء أو رتب) — حتى مالك السيرفر ما يقدر.
  *  - القفل المسبق: أوامر البوت (!role / !temprole / !roleall / الأوامر المخصصة / !rcreate / !myrole ...) وقوائم الرتب (رياكشن/ألوان)
@@ -19,7 +20,7 @@ const {
 } = require('discord.js');
 const ctx = require('./actorctx');
 
-module.exports = function initRoleLock({ client, log, trust, DATA_DIR, slash }) {
+module.exports = function initRoleLock({ client, log, trust, DATA_DIR, slash, langOf }) {
   const FILE = path.join(DATA_DIR, 'rolelock.json');
   const EPH = MessageFlags.Ephemeral, V2 = MessageFlags.IsComponentsV2;
   const COLOR = 0xe8642c, RED = 0xe74c3c, GREEN = 0x2ecc71;
@@ -386,9 +387,10 @@ module.exports = function initRoleLock({ client, log, trust, DATA_DIR, slash }) 
     }
     return null;
   }
+  const LANG = (gid) => langOf?.(gid) || 'ar';
   async function sendLog(g, grp, box) {
     const ch = grp.log && g.channels.cache.get(grp.log);
-    if (ch?.isTextBased?.()) await ch.send(pay(box)).catch((e) => log('rolelock-log', e.message));
+    if (ch?.isTextBased?.()) await ch.send(pay(LOGLANG(box, LANG(g.id)))).catch((e) => log('rolelock-log', e.message));
   }
   const when = () => `<t:${Math.floor(Date.now() / 1000)}:F> • <t:${Math.floor(Date.now() / 1000)}:R>`;
   const warned = new Map();

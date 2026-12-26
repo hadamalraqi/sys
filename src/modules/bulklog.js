@@ -43,9 +43,14 @@ module.exports = function initBulkLog({ client, log, DATA_DIR }) {
   const fmt = (ms) => { const d = new Date(ms); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())} UTC`; };
 
   /* items: [{ id, t, aid, an, c, at: [[name,url]] }] */
-  function buildText({ guildName, guildId, channelName, channelId, byText, items }) {
+  function buildText({ guildName, guildId, channelName, channelId, byText, items, lang }) {
     items = [...items].sort((a, b) => (a.t || 0) - (b.t || 0));
-    const head = [
+    const en = lang === 'en';
+    const head = en ? [
+      '═══════════════ Deleted messages log ═══════════════',
+      `Server  : ${guildName} (${guildId})`, `Channel : #${channelName} (${channelId})`, `By      : ${byText}`, `Count   : ${items.length}`, `Time    : ${fmt(Date.now())}`,
+      '═══════════════════════════════════════════════════', '',
+    ] : [
       '═══════════════ سجل الرسائل المحذوفة ═══════════════',
       `السيرفر : ${guildName} (${guildId})`,
       `الروم   : #${channelName} (${channelId})`,
@@ -55,8 +60,8 @@ module.exports = function initBulkLog({ client, log, DATA_DIR }) {
       '═══════════════════════════════════════════════════', '',
     ];
     const body = items.map((m, i) => {
-      const lines = [`[${i + 1}] ${m.t ? fmt(m.t) : 'وقت غير معروف'} | ${m.an || 'مستخدم'} (${m.aid || '?'})`];
-      const c = m.c == null ? '(المحتوى غير متوفر: أُرسلت قبل ما يبدأ البوت بتسجيلها)' : (m.c || '(بدون نص)');
+      const lines = [`[${i + 1}] ${m.t ? fmt(m.t) : (en ? 'unknown time' : 'وقت غير معروف')} | ${m.an || (en ? 'user' : 'مستخدم')} (${m.aid || '?'})`];
+      const c = m.c == null ? (en ? '(content unavailable: sent before logging started)' : '(المحتوى غير متوفر: أُرسلت قبل ما يبدأ البوت بتسجيلها)') : (m.c || (en ? '(no text)' : '(بدون نص)'));
       lines.push(...String(c).split('\n').map((l) => `    ${l}`));
       for (const [n, u] of m.at || []) lines.push(`    📎 ${n}: ${u}`);
       return lines.join('\n');
@@ -67,15 +72,15 @@ module.exports = function initBulkLog({ client, log, DATA_DIR }) {
   }
 
   /* يحفظ السجل ويرجع { file, button, att } لإضافتها لرسالة اللوق */
-  function record({ g, channel, byText, items }) {
+  function record({ g, channel, byText, items, lang }) {
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-    const txt = buildText({ guildName: g.name, guildId: g.id, channelName: channel.name || channel.id, channelId: channel.id, byText, items });
+    const txt = buildText({ guildName: g.name, guildId: g.id, channelName: channel.name || channel.id, channelId: channel.id, byText, items, lang });
     prune(); db[id] = { g: g.id, c: channel.id, t: Date.now(), n: items.length, txt }; save();
     const name = `deleted-messages-${id}.txt`;
     return {
       att: new AttachmentBuilder(Buffer.from(txt, 'utf8'), { name }),
       file: new FileBuilder().setURL(`attachment://${name}`),
-      row: new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`bl:v:${id}`).setLabel('عرض الرسائل').setEmoji('📜').setStyle(ButtonStyle.Primary)),
+      row: new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`bl:v:${id}`).setLabel(lang === 'en' ? 'View messages' : 'عرض الرسائل').setEmoji('📜').setStyle(ButtonStyle.Primary)),
     };
   }
 

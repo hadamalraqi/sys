@@ -1,10 +1,10 @@
 {
-  "name": "welcome-bot",
-  "version": "0.27.0",
-  "description": "Fyora Welcome Bot — بوت ديسكورد (ترحيب • حماية • أوامر إدارة • لفل) بأوامر ! وأوامر سلاش",
-  "main": "src/index.js",
+  "name": "kfo-sys",
+  "version": "0.30.0",
+  "description": "Kfo sys — بوت ديسكورد (ترحيب • حماية • أوامر إدارة • لفل) بأوامر ! وأوامر سلاش",
+  "main": "index.js",
   "scripts": {
-    "start": "node src/index.js"
+    "start": "node index.js"
   },
   "engines": {
     "node": ">=22.12"

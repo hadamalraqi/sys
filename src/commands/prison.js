@@ -72,15 +72,40 @@ module.exports = function initPrison(a) {
       if (role) await hideFrom(role, ch);
     } catch (e) { log('prison-chan', e.message); }
   });
-  // لو خرج السجين ورجع، يرجع للسجن
+  /* السجل هو المرجع: المسجون ما معه إلا رتبة السجن لين !unprison (طلع ورجع • انسحبت يدوياً • انعطى رتبة ثانية) */
+  async function enforce(m) {
+    const d = db[m.guild.id], rec = d?.members?.[m.id];
+    const role = d?.roleId && m.guild.roles.cache.get(d.roleId);
+    if (!rec || !role?.editable) return;
+    const roles = [...m.roles.cache.values()].filter((r) => r.id !== m.guild.id && r.id !== role.id);
+    const extra = roles.filter((r) => !r.managed && r.editable).map((r) => r.id);
+    if (m.roles.cache.has(role.id) && !extra.length) return;
+    rec.roles = [...new Set([...rec.roles, ...extra])]; save(); // ترجع له بعد الفك
+    const keep = roles.filter((r) => r.managed || !r.editable).map((r) => r.id);
+    await actorctx.system(() => m.roles.set([...keep, role.id], 'prison: still active'));
+  }
+  const waiting = new Set();
+  function later(g, uid, ms) { // مهلة: حتى ما نتعارض مع !unprison وهو ينفّذ
+    const k = `${g.id}:${uid}`;
+    if (!db[g.id]?.members?.[uid] || waiting.has(k)) return;
+    waiting.add(k);
+    setTimeout(async () => {
+      waiting.delete(k);
+      try { const m = g.members.cache.get(uid) || await g.members.fetch(uid).catch(() => null); if (m) await enforce(m); }
+      catch (e) { log('prison-keep', e.message); }
+    }, ms).unref?.();
+  }
   client.on(Events.GuildMemberAdd, async (m) => {
-    try {
-      const d = db[m.guild.id];
-      if (!d?.members[m.id] || !d.roleId) return;
-      const role = m.guild.roles.cache.get(d.roleId);
-      if (role) await m.roles.add(role, 'prison: rejoin');
-    } catch (e) { log('prison-rejoin', e.message); }
+    try { await enforce(m); } catch (e) { log('prison-rejoin', e.message); }
+    later(m.guild, m.id, 8000);
   });
+  client.on(Events.GuildMemberUpdate, (o, n) => later(n.guild, n.id, 4000));
+  const keepAll = () => { for (const [gid, d] of Object.entries(db)) { const g = client.guilds.cache.get(gid); if (g) for (const uid of Object.keys(d.members || {})) if (g.members.cache.has(uid)) later(g, uid, 1000); } };
+  setInterval(keepAll, 60000).unref?.();
+  client.once(Events.ClientReady, () => { // اللي رجعوا والبوت طافي
+    for (const [gid, d] of Object.entries(db)) { const g = client.guilds.cache.get(gid); if (g) for (const uid of Object.keys(d.members || {})) later(g, uid, 3000); }
+  });
+  const isPrisoned = (gid, uid) => !!db[gid]?.members?.[uid];
 
   /* ───────────── الهدف ───────────── */
   async function pickTarget(msg, args) {
@@ -174,5 +199,5 @@ module.exports = function initPrison(a) {
     return { ok, bad, gone };
   }
 
-  return { isSuper, countPrisoned, unprisonAll, purge: (gid) => { delete db[gid]; save(); } };
+  return { isSuper, isPrisoned, countPrisoned, unprisonAll, purge: (gid) => { delete db[gid]; save(); } };
 };

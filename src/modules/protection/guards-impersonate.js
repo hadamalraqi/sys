@@ -1,6 +1,7 @@
 'use strict';
 /* ═════════════ حماية تقليد صاحب السيرفر: صورة • اسم • يوزر (مطابق أو قريب) ═════════════ */
-const { Events } = require('discord.js');
+const { Events, PermissionFlagsBits: P } = require('discord.js');
+const STAFF_PERMS = [P.Administrator, P.ManageGuild, P.ManageRoles, P.ManageChannels, P.BanMembers, P.KickMembers, P.ModerateMembers, P.ManageMessages];
 
 const HOMO = {
   'а': 'a', 'е': 'e', 'о': 'o', 'р': 'p', 'с': 'c', 'х': 'x', 'у': 'y', 'і': 'l', 'ј': 'j', 'ѕ': 's', 'ɑ': 'a', 'ο': 'o', 'ι': 'l',
@@ -50,8 +51,11 @@ module.exports = function initImpersonate({ client, core, ctx }) {
   const avUrl = (x) => x.displayAvatarURL({ extension: 'png', size: 128, forceStatic: true });
   const cool = new Map();
 
+  /* الإداري: عنده صلاحية إدارية، أو رتبته مسحوبة مؤقتاً بحماية الأوفلاين */
+  const isStaff = (m) => !m.user.bot && (STAFF_PERMS.some((f) => m.permissions.has(f)) || !!ctx.isStashedStaff?.(m.guild.id, m.id));
   async function targetsOf(g, opt) {
     const ids = new Set([g.ownerId]);
+    if (opt.staff) for (const m of g.members.cache.values()) { if (isStaff(m)) ids.add(m.id); if (ids.size >= 100) break; }
     if (opt.trusted) for (const t of trust.list(g)) ids.add(t.id);
     const out = [];
     for (const id of ids) {
@@ -62,7 +66,7 @@ module.exports = function initImpersonate({ client, core, ctx }) {
   }
   async function check(m) {
     const g = m.guild, P0 = cfgOf(g.id), d = P0.cfg.impersonate;
-    if (!P0.enabled || !d.on || core.isAllowed(g, m.id)) return;
+    if (!P0.enabled || !d.on || core.isAllowed(g, m.id) || (d.staff && isStaff(m))) return;
     if (await core.isExempt(g, 'impersonate', m.id)) return; // مستثنى (شخص/رتبة)
     if (Date.now() - (cool.get(`${g.id}:${m.id}`) || 0) < 20000) return;
     cool.set(`${g.id}:${m.id}`, Date.now()); if (cool.size > 1000) cool.clear();
@@ -97,6 +101,10 @@ module.exports = function initImpersonate({ client, core, ctx }) {
     }
   }
 
+  client.once(Events.ClientReady, safe(async () => { // تحميل الأعضاء حتى نعرف كل الإداريين
+    await new Promise((r) => setTimeout(r, 45000)); // بعد ما تخلص حماية الأوفلاين من جلب الأعضاء
+    for (const g of client.guilds.cache.values()) { const P0 = cfgOf(g.id); if (P0.enabled && P0.cfg.impersonate.on && P0.cfg.impersonate.staff && g.members.cache.size < g.memberCount) await g.members.fetch().catch(() => {}); }
+  }));
   client.on(Events.GuildMemberAdd, safe((m) => check(m)));
   client.on(Events.GuildMemberUpdate, safe((o, n) => { if (o.partial || o.nickname !== n.nickname || o.avatar !== n.avatar || o.user.avatar !== n.user.avatar) return check(n); }));
   client.on(Events.UserUpdate, safe(async (o, n) => {

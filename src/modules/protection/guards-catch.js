@@ -38,7 +38,7 @@ module.exports = function initCatch({ client, core, ctx }) {
       .addActionRowComponents(new ActionRowBuilder().addComponents(
         new ButtonBuilder().setCustomId('ct:stats').setLabel(`المحظورين  •  ${d.count}`).setStyle(ButtonStyle.Danger),
       ))
-      .addTextDisplayComponents(T('-# Hacker Protection • fyora studio'));
+      .addTextDisplayComponents(T('-# Hacker Protection • Kfo sys'));
     return { components: [box], flags: V2, allowedMentions: { parse: [] } };
   };
 

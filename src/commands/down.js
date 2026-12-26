@@ -148,13 +148,15 @@ module.exports = function initDown(a) {
         const g = client.guilds.cache.get(gid);
         if (!g) continue;
         for (const [uid, rec] of Object.entries(d)) {
-          if (!rec.until || rec.until > Date.now()) continue;
+          if (!rec.until || rec.until > Date.now() || rec.away) continue;
+          if (!(await g.members.fetch(uid).catch(() => null))) { rec.away = true; save(); continue; } // برا السيرفر: ننتظر رجوعه
           await restore(g, uid, rec, 'down expired').catch((e) => log('down-sweep', e.message));
           client.emit('punishLogged', gid, uid, 'undown', client.user.id, 'انتهت مدة سحب الصلاحيات', 0);
         }
       }
     } finally { sweeping = false; }
   }
+  client.on(Events.GuildMemberAdd, (m) => { const rec = db[m.guild.id]?.[m.id]; if (rec?.away) { delete rec.away; save(); } });
   const timer = setInterval(sweep, 20000);
   timer.unref?.();
   client.once(Events.ClientReady, () => { sweep().catch(() => {}); });
