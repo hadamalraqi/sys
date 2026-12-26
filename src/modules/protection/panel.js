@@ -26,7 +26,7 @@ module.exports = function initPanel({ client, core, ctx }) {
       else if (p instanceof SeparatorBuilder) box.addSeparatorComponents(p);
       else box.addTextDisplayComponents(p);
     }
-    box.addSeparatorComponents(SEP(false)).addTextDisplayComponents(T(`-# fyora studio • protection v${VERSION}`));
+    box.addSeparatorComponents(SEP(false)).addTextDisplayComponents(T(`-# kfo store • protection v${VERSION}`));
     return { components: [box], flags: V2, allowedMentions: { parse: [] } };
   };
 

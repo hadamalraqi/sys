@@ -124,7 +124,7 @@ module.exports = function initGeneral({ client, log, DATA_DIR, deps }) {
   const row = (...c) => new ActionRowBuilder().addComponents(...c);
   const btn = (id, label, style = ButtonStyle.Secondary, dis = false) => new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style).setDisabled(!!dis);
   const pay = (b) => ({ components: [b], flags: V2, allowedMentions: { parse: [] } });
-  const ver = () => deps.ver?.() || 'Fyora studio';
+  const ver = () => deps.ver?.() || 'kfo store';
   function card({ color = COLOR, title, lines = [], rows = [], thumb }) {
     const b = new ContainerBuilder().setAccentColor(color);
     b.addTextDisplayComponents(Tx(`## ${title}`)).addSeparatorComponents(SEP());

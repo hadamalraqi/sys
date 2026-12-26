@@ -577,7 +577,7 @@ function findInviter(g) {
 
 /* ───────────── لوق دخول البوت لسيرفر جديد ───────────── */
 const LOG_CHANNEL = process.env.LOG_CHANNEL || '1551078016749150329';
-const STREAM_URL = process.env.STREAM_URL || 'https://www.twitch.tv/fyora'; // لازم رابط Twitch أو YouTube
+const STREAM_URL = process.env.STREAM_URL || 'https://www.twitch.tv/kfostore'; // لازم رابط Twitch أو YouTube
 
 async function guildLink(g) {
   if (g.vanityURLCode) return `https://discord.gg/${g.vanityURLCode}`;
@@ -1021,7 +1021,7 @@ client.once(Events.ClientReady, () => {
   console.log(`[ready] ${client.user.tag} جاهز`);
   client.user.setPresence({
     status: 'dnd',
-    activities: [{ name: '!admin | fyora store', type: ActivityType.Streaming, url: STREAM_URL }],
+    activities: [{ name: '!admin | kfo store', type: ActivityType.Streaming, url: STREAM_URL }],
   });
   client.guilds.cache.forEach(loadInvites);
   syncIcons().catch((e) => log('icons', e.message));
@@ -2521,7 +2521,7 @@ async function lvBuild(member, type, o, oldL, newL, xp) {
     const em = new EmbedBuilder().setColor(clr).setAuthor({ name: member.displayName, iconURL: member.displayAvatarURL() })
       .setTitle(`${voice ? ':ic-mic:' : ':ic-chat:'} Level Up!`).setDescription(text.slice(0, 3500)).setThumbnail(member.displayAvatarURL({ size: 256 }))
       .addFields({ name: 'المستوى', value: `\`${oldL}\` ➜ \`${newL}\``, inline: true }, { name: 'النوع', value: LV_T[voice ? 'voice' : 'text'], inline: true }, { name: 'الخبرة XP', value: `\`${lvNum(xp)}\``, inline: true })
-      .setFooter({ text: `${member.guild.name} • fyora studio` }).setTimestamp();
+      .setFooter({ text: `${member.guild.name} • kfo store` }).setTimestamp();
     return { content: `<@${member.id}>`, embeds: [em], allowedMentions: allowed };
   }
   if (o.fmt === 'text') return { content: text.slice(0, 2000), allowedMentions: allowed };
@@ -3109,7 +3109,7 @@ const MAIN_MENU = [
 ];
 
 /* ═════════════ لوحات V2 الجديدة: !admin (كل اللوحة) • !welcome (الترحيب فقط) ═════════════ */
-const PANEL_VER = `Fyora studio • v${require('../package.json').version}`; // يتبع version في package.json تلقائياً
+const PANEL_VER = `kfo store • v${require('../package.json').version}`; // يتبع version في package.json تلقائياً
 const pT = (t) => new TextDisplayBuilder().setContent(t);
 const pSep = (div = true) => new SeparatorBuilder().setDivider(div).setSpacing(SeparatorSpacingSize.Small);
 function studioPanel({ title, intro, stat, menuId, ph, options, alerts, lines, note, image }) {
