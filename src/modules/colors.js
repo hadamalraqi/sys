@@ -121,8 +121,9 @@ module.exports = function initColors({ client, log, raw, save, DATA_DIR, fetchBu
       cell = Math.floor(Math.min(120, (W - 2 * pad) / (cols + (cols - 1) * 0.18), (H - 2 * pad) / (rows + (rows - 1) * 0.18)));
       cell = Math.max(24, cell); gap = Math.round(cell * 0.18);
     } else { cell = 88; gap = 16; pad = 36; W = cols * cell + (cols - 1) * gap + pad * 2; H = rows * cell + (rows - 1) * gap + pad * 2; }
-    const cv = createCanvas(W, H), x = cv.getContext('2d');
-    if (img) x.drawImage(img, 0, 0, W, H);
+    let cv, x;
+    if (img) { cv = createCanvas(W, H); x = cv.getContext('2d'); x.drawImage(img, 0, 0, W, H); }
+    else ({ cv, x } = require('./kfobg').frame(W, H));
     const gridH = rows * cell + (rows - 1) * gap, y0 = Math.round((H - gridH) / 2);
     x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `${Math.round(cell * 0.42)}px ${NUMF}`;
     hexes.forEach((hx, i) => {
@@ -142,7 +143,7 @@ module.exports = function initColors({ client, log, raw, save, DATA_DIR, fetchBu
     const W = 1000, px = 36, d = 44, g = 14, perMax = Math.floor((W - 2 * px + g) / (d + g));
     const cards = list.map((t) => { const rows = Math.ceil(t.n / perMax); return { t, rows, per: Math.ceil(t.n / rows), h: 28 + 36 + 16 + rows * d + (rows - 1) * g + 28 }; });
     const H = cards.reduce((s, c) => s + c.h + 16, 0);
-    const cv = createCanvas(W, H), x = cv.getContext('2d');
+    const { cv, x } = require('./kfobg').frame(W, H);
     let y = 0;
     for (const c of cards) {
       x.beginPath(); x.roundRect(0, y, W, c.h, 28); x.fillStyle = '#000000'; x.fill(); x.lineWidth = 2; x.strokeStyle = '#333333'; x.stroke();

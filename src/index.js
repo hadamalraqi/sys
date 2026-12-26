@@ -2586,9 +2586,9 @@ client.on(Events.MessageCreate, async (msg) => {
 });
 /* ───────────── صور الرانك / التوب (كانفس) ───────────── */
 const LVC = {
-  bg1: '#2a1f1a', bg2: '#43302a', row: '#211915', rowLine: '#3a2d27', track: '#3a2d27',
-  white: '#ffffff', gray: '#a89a92', dim: '#8f7f77',
-  text: '#f0dcd4', voice: '#c4826f', gold: '#e8c47a', silver: '#d3cbc7', bronze: '#c4826f', low: '#a8928a', dark: '#1d1511',
+  bg1: '#000000', bg2: '#1c1c1c', row: 'rgba(20,20,20,.92)', rowLine: '#2e2e2e', track: '#2e2e2e',
+  white: '#ffffff', gray: '#a6a6a6', dim: '#858585',
+  text: '#ffffff', voice: '#bdbdbd', gold: '#e8c47a', silver: '#d3d3d3', bronze: '#c98f66', low: '#a0a0a0', dark: '#000000',
 };
 const LVF = { ar: '"FyTajawalXB", "FyDejaVuB", sans-serif', arM: '"FyTajawalB", "FyDejaVuB", sans-serif', num: '"FyDejaVuB", "FyTajawalXB", sans-serif' };
 try {
@@ -2601,15 +2601,9 @@ const lvNum = (n) => Number(n || 0).toLocaleString('en-US');
 const lvDur = (min) => `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, '0')}m`;
 const lvVoiceMin = (u, L0) => u.vm ?? Math.round((u.v || 0) / (L0.voiceXp || 10));
 
-function lvBg(x, w, h, th) {
-  if (th) return CS.drawBg(x, w, h, th); // ثيم العضو المخصص (cardstyle.js)
-  const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, LVC.bg1); g.addColorStop(1, LVC.bg2);
-  x.fillStyle = g; x.fillRect(0, 0, w, h);
-  const r = x.createRadialGradient(w, 0, 0, w, 0, Math.max(w, h) * 0.85); r.addColorStop(0, 'rgba(10,7,5,.95)'); r.addColorStop(1, 'rgba(10,7,5,0)');
-  x.fillStyle = r; x.fillRect(0, 0, w, h);
-  x.strokeStyle = 'rgba(255,255,255,.025)'; x.lineWidth = 60;           // موجات خفيفة بالخلفية
-  for (let i = 0; i < 3; i++) { x.beginPath(); x.moveTo(-50, h * (0.55 + i * 0.12)); x.bezierCurveTo(w * 0.3, h * (0.4 + i * 0.12), w * 0.6, h * (0.75 + i * 0.12), w + 50, h * (0.5 + i * 0.12)); x.stroke(); }
-}
+const kfo = require('./modules/kfobg');
+// الخلفية الافتراضية ترسمها kfo.frame — هنا بس ثيم العضو المخصص (cardstyle.js)
+function lvBg(x, w, h, th) { if (th) CS.drawBg(x, w, h, th); }
 function lvFit(x, text, font, max) {           // يصغّر الخط لين يسع النص
   const m = /(\d+)px/.exec(font); let s = +m[1];
   x.font = font; while (x.measureText(text).width > max && s > 10) { s -= 1; x.font = font.replace(/\d+px/, s + 'px'); }
@@ -2618,7 +2612,7 @@ function lvAvatar(x, img, cx, cy, r, name, seed) {
   x.save(); x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.closePath(); x.clip();
   if (img) x.drawImage(img, cx - r, cy - r, r * 2, r * 2);
   else {
-    const g = x.createLinearGradient(cx - r, cy - r, cx + r, cy + r); const pal = [['#9a756a', '#5e463f'], ['#c9987a', '#8a5f50'], ['#b38a82', '#6b4a43'], ['#7a625b', '#4a3732']][seed % 4];
+    const g = x.createLinearGradient(cx - r, cy - r, cx + r, cy + r); const pal = [['#7a7a7a', '#3d3d3d'], ['#9a9a9a', '#555555'], ['#8a8a8a', '#484848'], ['#666666', '#333333']][seed % 4];
     g.addColorStop(0, pal[0]); g.addColorStop(1, pal[1]); x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2);
     x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'ltr'; x.font = `800 ${Math.round(r * 0.95)}px ${LVF.ar}`;
     x.fillText([...(name || '؟')][0] || '؟', cx, cy + r * 0.05);
@@ -2630,9 +2624,9 @@ async function lvLoadAv(user, size = 128) {
 }
 function lvPill(x, px, py, pw, ph, label, active, color) {
   x.beginPath(); x.roundRect(px, py, pw, ph, ph / 2);
-  x.fillStyle = active ? color : '#251c17'; x.fill();
-  if (!active) { x.strokeStyle = '#3d2e27'; x.lineWidth = 1.5; x.stroke(); }
-  x.fillStyle = active ? LVC.dark : '#b8a79e'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'rtl';
+  x.fillStyle = active ? color : '#151515'; x.fill();
+  if (!active) { x.strokeStyle = '#333333'; x.lineWidth = 1.5; x.stroke(); }
+  x.fillStyle = active ? LVC.dark : '#b0b0b0'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'rtl';
   x.font = `800 ${Math.round(ph * 0.42)}px ${LVF.ar}`; x.fillText(label, px + pw / 2, py + ph / 2 + 1);
 }
 
@@ -2647,8 +2641,7 @@ async function renderTop(guild, type, viewerId, L0) {
   }));
   const vu = all[viewerId]; const myRank = vu && vu[type] > 0 ? 1 + Object.values(all).filter((o) => o[type] > vu[type]).length : null;
   const W2 = 800, H2 = 1010, accent = type === 'v' ? LVC.voice : LVC.text;
-  const cv = createCanvas(W2 * LVSC, H2 * LVSC), x = cv.getContext('2d'); x.scale(LVSC, LVSC);
-  lvBg(x, W2, H2);
+  const { cv, x } = kfo.frame(W2, H2, LVSC);
   x.fillStyle = LVC.white; x.textAlign = 'right'; x.textBaseline = 'middle'; x.direction = 'rtl';
   x.font = `800 44px ${LVF.ar}`; x.fillText('المتصدرين', 750, 74);
   x.fillStyle = LVC.gray; x.font = `700 19px ${LVF.arM}`; x.fillText('أفضل ١٠ أعضاء هذا الموسم', 750, 114);
@@ -2755,19 +2748,20 @@ async function renderRank(member, L0, thOv) {
   const W2 = 1000, H2 = 380, img = await lvLoadAv(member.user, 256);
   const th = thOv !== undefined ? thOv : await CS.theme(member.id); // thOv: معاينة اللوحة
   const st = member.presence?.status; const dot = { online: '#5fcf80', idle: '#f0b232', dnd: '#f23f43', offline: '#80848e' }[st && st !== 'invisible' ? st : 'online'] || '#5fcf80';
-  const cv = createCanvas(W2 * LVSC, H2 * LVSC), x = cv.getContext('2d'); x.scale(LVSC, LVSC);
-  lvBg(x, W2, H2, th);
-  x.beginPath(); x.roundRect(17, 17, 966, 346, 30); x.fillStyle = th ? 'rgba(18,12,8,.58)' : '#221a16'; x.fill(); x.strokeStyle = th ? CS.rgba(th.line, 0.7) : '#42332b'; x.lineWidth = 2; x.stroke();
+  let cv, x;
+  if (th) { cv = createCanvas(W2 * LVSC, H2 * LVSC); x = cv.getContext('2d'); x.scale(LVSC, LVSC); lvBg(x, W2, H2, th); } // خلفية العضو المخصصة
+  else ({ cv, x } = kfo.frame(W2, H2, LVSC));
+  x.beginPath(); x.roundRect(17, 17, 966, 346, 30); x.fillStyle = th ? 'rgba(0,0,0,.58)' : '#0d0d0d'; x.fill(); x.strokeStyle = th ? CS.rgba(th.line, 0.7) : '#333333'; x.lineWidth = 2; x.stroke();
   x.save(); x.beginPath(); x.arc(120, 190, 78, 0, Math.PI * 2); x.fillStyle = th ? th.line : LVC.text; x.fill(); x.restore();
   lvAvatar(x, img, 120, 190, 74, member.displayName, 0);
-  x.beginPath(); x.arc(185, 257, 15, 0, Math.PI * 2); x.fillStyle = dot; x.fill(); x.lineWidth = 4; x.strokeStyle = th ? '#15100d' : '#221a16'; x.stroke();
+  x.beginPath(); x.arc(185, 257, 15, 0, Math.PI * 2); x.fillStyle = dot; x.fill(); x.lineWidth = 4; x.strokeStyle = th ? '#0d0d0d' : '#0d0d0d'; x.stroke();
   x.textBaseline = 'middle'; x.textAlign = 'left'; x.direction = 'rtl'; x.fillStyle = LVC.white; lvFit(x, member.displayName, `800 46px ${LVF.ar}`, 560); x.fillText(member.displayName, 230, 82);
   x.direction = 'ltr'; x.fillStyle = LVC.gray; x.font = `700 21px ${LVF.num}`; x.fillText('@' + member.user.username, 230, 124);
   [['t', 'الكتابي', th ? CS.mix(th.line, '#ffffff', 0.35) : LVC.text, 150], ['v', 'الصوتي', th ? th.line : LVC.voice, 258]].forEach(([k, label, col, py]) => {
     const inf = lvInfo(u[k]), rk = 1 + Object.values(all).filter((o) => o[k] > u[k]).length;
     x.beginPath(); x.roundRect(230, py, 100, 35, 17.5); x.fillStyle = col; x.fill();
     x.fillStyle = th ? CS.on(col) : LVC.dark; x.textAlign = 'center'; x.direction = 'rtl'; x.font = `800 19px ${LVF.ar}`; x.fillText(label, 280, py + 18);
-    x.textAlign = 'left'; x.direction = 'ltr'; x.fillStyle = '#b7a79f'; x.font = `700 18px ${LVF.num}`; x.fillText(`${lvNum(inf.cur)} / ${lvNum(inf.need)} XP`, 346, py + 17);
+    x.textAlign = 'left'; x.direction = 'ltr'; x.fillStyle = '#b0b0b0'; x.font = `700 18px ${LVF.num}`; x.fillText(`${lvNum(inf.cur)} / ${lvNum(inf.need)} XP`, 346, py + 17);
     x.textAlign = 'right'; x.direction = 'rtl'; x.fillStyle = LVC.gray; x.font = `700 16px ${LVF.arM}`;
     x.fillText('المستوى', 948, py + 1); x.fillText('الترتيب', 829, py + 1);
     x.direction = 'ltr'; x.font = `700 38px ${LVF.num}`; x.fillStyle = th ? th.num : LVC.white; x.fillText(String(inf.level), 948, py + 31);
@@ -2804,15 +2798,6 @@ function lvGlyph(x, type, cx, cy, col) {              // أيقونة صغيرة
 }
 function lvDrawLevelUp(x, { type, oldL, newL, img, name }) {
   const { W, H } = LVU, acc = type === 'voice' ? LVC.voice : LVC.text, cy = H / 2;
-  // الخلفية
-  x.save(); x.beginPath(); x.roundRect(0, 0, W, H, 24); x.clip();
-  const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, LVC.bg2); g.addColorStop(1, LVC.bg1); x.fillStyle = g; x.fillRect(0, 0, W, H);
-  const r = x.createRadialGradient(W, 0, 0, W, 0, W * 0.7); r.addColorStop(0, 'rgba(10,7,5,.75)'); r.addColorStop(1, 'rgba(10,7,5,0)'); x.fillStyle = r; x.fillRect(0, 0, W, H);
-  const l = x.createRadialGradient(0, 0, 0, 0, 0, W * 0.55); l.addColorStop(0, type === 'voice' ? 'rgba(196,130,111,.20)' : 'rgba(240,220,212,.12)'); l.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = l; x.fillRect(0, 0, W, H);
-  x.strokeStyle = 'rgba(255,255,255,.03)'; x.lineWidth = 34;
-  for (let i = 0; i < 3; i++) { x.beginPath(); x.moveTo(-40, 20 + i * 52); x.lineTo(W * 0.62 - i * 30, H + 40); x.stroke(); }
-  x.restore();
-  x.beginPath(); x.roundRect(1, 1, W - 2, H - 2, 23); x.strokeStyle = '#42332b'; x.lineWidth = 2; x.stroke();
   // السداسيات
   const hex = (cx, num, col, w) => {
     lvHexPath(x, cx, cy, 41); x.fillStyle = 'rgba(0,0,0,.22)'; x.fill();
@@ -2836,14 +2821,14 @@ function lvDrawLevelUp(x, { type, oldL, newL, img, name }) {
   const s = 92, ax = W - 20 - s, ay = (H - s) / 2;
   x.save(); x.beginPath(); x.roundRect(ax, ay, s, s, 20); x.clip();
   if (img) x.drawImage(img, ax, ay, s, s);
-  else { const gg = x.createLinearGradient(ax, ay, ax + s, ay + s); gg.addColorStop(0, '#9a756a'); gg.addColorStop(1, '#5e463f'); x.fillStyle = gg; x.fillRect(ax, ay, s, s);
+  else { const gg = x.createLinearGradient(ax, ay, ax + s, ay + s); gg.addColorStop(0, '#7a7a7a'); gg.addColorStop(1, '#3d3d3d'); x.fillStyle = gg; x.fillRect(ax, ay, s, s);
     x.fillStyle = '#fff'; x.textAlign = 'center'; x.direction = 'ltr'; x.font = `800 44px ${LVF.ar}`; x.fillText([...(name || '?')][0] || '?', ax + s / 2, ay + s / 2 + 2); }
   x.restore();
   x.beginPath(); x.roundRect(ax, ay, s, s, 20); x.strokeStyle = acc; x.lineWidth = 2.5; x.stroke();
 }
 async function renderLevelUp(member, type, oldL, newL) {
   const img = await lvLoadAv(member.user, 128), { W, H, S } = LVU;
-  const cv = createCanvas(W * S, H * S), x = cv.getContext('2d'); x.scale(S, S);
+  const { cv, x } = kfo.frame(W, H, S);
   lvDrawLevelUp(x, { type, oldL, newL, img, name: member.displayName });
   return cv.encode('png');
 }

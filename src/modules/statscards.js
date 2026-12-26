@@ -2,6 +2,7 @@
 /* ═════════════ رسم بطاقات !stats و !serverstats (statscards.js) ═════════════
  * رسم فقط (بدون ديسكورد): تستلم بيانات جاهزة وترجع PNG. الأدوات المشتركة (ألوان/خطوط/خلفية) من بطاقة الرانك.
  */
+const kfo = require('./kfobg');
 module.exports = function initStatsCards(D) {
   const { createCanvas, LVSC, LVC, LVF, lvBg, lvFit, lvAvatar, lvNum, CSH } = D;
   let TH = null; // ثيم العضو أثناء رسم بطاقته (الرسم متزامن، فما فيه تداخل)
@@ -36,9 +37,11 @@ module.exports = function initStatsCards(D) {
 
   /* d: { name, username, avatar, seed, tLevel, vLevel, msgs:{d,w,mo}, voice:{d,w,mo}(دقائق), joined, invites, rank, footer } */
   function renderMember(d) {
-    const H = 640, cv = createCanvas(W * LVSC, H * LVSC), x = cv.getContext('2d'); x.scale(LVSC, LVSC);
+    const H = 640;
     TH = d.theme || null;
-    lvBg(x, W, H, TH);
+    let cv, x;
+    if (TH) { cv = createCanvas(W * LVSC, H * LVSC); x = cv.getContext('2d'); x.scale(LVSC, LVSC); lvBg(x, W, H, TH); }
+    else ({ cv, x } = kfo.frame(W, H, LVSC));
     panel(x, 24, 24, W - 48, 126, 28, 0.6);
     ring(x, 104, 87, 48); lvAvatar(x, d.avatar, 104, 87, 48, d.name, d.seed || 0);
     x.textBaseline = 'middle'; x.textAlign = 'left'; x.direction = 'rtl'; x.fillStyle = LVC.white; lvFit(x, d.name, `800 42px ${LVF.ar}`, 340); x.fillText(d.name, 178, 70);
@@ -56,8 +59,7 @@ module.exports = function initStatsCards(D) {
 
   /* d: { name, icon, seed, members, inVoice, msgs, joins, leaves, voice, topText, topVoice, footer } */
   function renderServer(d) {
-    const H = 640, cv = createCanvas(W * LVSC, H * LVSC), x = cv.getContext('2d'); x.scale(LVSC, LVSC);
-    lvBg(x, W, H);
+    const H = 640, { cv, x } = kfo.frame(W, H, LVSC);
     panel(x, 24, 24, W - 48, 110, 28, 0.6);
     ring(x, 92, 79, 40); lvAvatar(x, d.icon, 92, 79, 40, d.name, d.seed || 0);
     x.textBaseline = 'middle'; x.textAlign = 'left'; x.direction = 'rtl'; x.fillStyle = LVC.white; lvFit(x, d.name, `800 38px ${LVF.ar}`, 390); x.fillText(d.name, 152, 62);

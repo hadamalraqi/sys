@@ -101,8 +101,9 @@ module.exports = function initProfile(D) {
     const st = member.presence?.status;
     const dot = { online: '#5fcf80', idle: '#f0b232', dnd: '#f23f43', offline: '#80848e' }[st && st !== 'invisible' ? st : 'online'] || '#5fcf80';
     const frameBg = th ? '#000000' : '#0a0a0a';
-    const cv = createCanvas(W * LVSC, H * LVSC), x = cv.getContext('2d'); x.scale(LVSC, LVSC);
-    lvBg(x, W, H, th);
+    let cv, x;
+    if (th) { cv = createCanvas(W * LVSC, H * LVSC); x = cv.getContext('2d'); x.scale(LVSC, LVSC); lvBg(x, W, H, th); }
+    else ({ cv, x } = require('./kfobg').frame(W, H, LVSC));
 
     // الإطار العام
     x.beginPath(); x.roundRect(17, 17, 666, H - 34, 30); x.fillStyle = th ? 'rgba(0,0,0,.58)' : '#0a0a0a'; x.fill();

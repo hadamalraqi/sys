@@ -78,7 +78,7 @@ async function textProof({ user, label, dur, color, msgs }) {
   const items = msgs.slice(-5).map((m) => ({ m, lines: wrap(m0, m.x, BW - 36, 3) }));
   const ih = (it) => 14 + 22 + it.lines.length * 30 + 14, FIN = 92;
   const H = P + HEAD + 24 + items.reduce((s, it) => s + ih(it) + GAP, 0) + FIN + P;
-  const cv = createCanvas(W, H), ctx = cv.getContext('2d'); rtl(ctx);
+  const { cv, x: ctx } = require('./kfobg').frame(W, H); rtl(ctx);
   ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
   // بطاقة العضو
   ctx.fillStyle = C.card; rr(ctx, P, P, W - P * 2, HEAD, 20); ctx.fill();
@@ -140,7 +140,7 @@ async function voiceProof({ channelName, label, dur, kind, target, members }) {
   const MAX = 10, shown = list.slice(0, MAX), more = list.length - shown.length;
   const W = 820, P = 26, HEAD = 92, RH = 84;
   const H = HEAD + shown.length * RH + (more > 0 ? 46 : 0) + 16;
-  const cv = createCanvas(W, H), ctx = cv.getContext('2d');
+  const { cv, x: ctx } = require('./kfobg').frame(W, H);
   try { ctx.direction = 'ltr'; } catch { /* */ }
   ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, W, H);
   // رأس الروم: أيقونة السماعة + الاسم + عدد الأعضاء

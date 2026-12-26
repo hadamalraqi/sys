@@ -259,8 +259,7 @@ module.exports = function initAchievements(D) {
     }));
     const me = db.users[viewerId], myRank = b.pos.get(viewerId) || null;
     const W2 = 800, H2 = 1010, accent = LVC.gold;
-    const cv = createCanvas(W2 * LVSC, H2 * LVSC), x = cv.getContext('2d'); x.scale(LVSC, LVSC);
-    lvBg(x, W2, H2);
+    const { cv, x } = require('./kfobg').frame(W2, H2, LVSC);
     x.fillStyle = LVC.white; x.textAlign = 'right'; x.textBaseline = 'middle'; x.direction = 'rtl';
     x.font = `800 44px ${LVF.ar}`; x.fillText('التوب العالمي', 750, 74);
     x.fillStyle = LVC.gray; x.font = `700 19px ${LVF.arM}`; x.fillText('أعلى ١٠ بمجموع النقاط المكتسبة • كل السيرفرات', 750, 114);
