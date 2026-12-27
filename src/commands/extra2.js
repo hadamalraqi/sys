@@ -1,11 +1,11 @@
 'use strict';
 /* ═════════ أوامر إضافية 2 (extra2.js) ═════════
  * الصوت: move vblock vunblock | الرتب: sound setcolor roleicon allroles
- * الإدارة: perms adminlist | أدوات الاونر (لمالك السيرفر): setavatar setbanner setname owner setstats
+ * الإدارة: perms adminlist | أدوات الاونر (لمالك السيرفر): setavatar setbanner setname owner
  */
 const fs = require('fs');
 const path = require('path');
-const { ActivityType, Events, PermissionFlagsBits: P, Routes } = require('discord.js');
+const { Events, PermissionFlagsBits: P, Routes } = require('discord.js');
 
 module.exports = function initExtra2(a) {
   const { client, DATA_DIR, DEFS, CATS, RUN, card, payload, say, failR, okR, trust, COLOR, saveLater } = a;
@@ -35,14 +35,13 @@ module.exports = function initExtra2(a) {
     setbanner: { cat: 'owner', icon: 'landscape', title: 'بنر البوت بالسيرفر', desc: 'يعيّن بنر البوت في هذا السيرفر فقط (رابط أو صورة مرفقة) — لمالك السيرفر.', usage: '!setbanner <رابط | صورة>', perm: null, cd: 10 },
     setname: { cat: 'owner', icon: 'pencil', title: 'اسم البوت بالسيرفر', desc: 'يغيّر اسم البوت (النك نيم) في هذا السيرفر فقط — لمالك السيرفر.', usage: '!setname <الاسم>', perm: null, cd: 10 },
     owner: { cat: 'owner', icon: 'crown', title: 'مالك السيرفر', desc: 'يعرض مالك السيرفر (الأونر شيب).', usage: '!owner', perm: null, cd: 5 },
-    setstats: { cat: 'owner', icon: 'toggle', title: 'حالة البوت', desc: 'يغيّر حالة ونشاط البوت — لمالك السيرفر.', usage: '!setstats <online|idle|dnd|invisible> [playing|watching|listening|competing] [النص]', perm: null, cd: 5 },
   });
   const add = (cat, keys) => CATS[cat].order.push(...keys);
   CATS.owner = { icon: 'crown', name: 'أدوات الاونر', desc: 'أفتار • بنر • اسم • حالة البوت', order: [] };
   add('voice', ['move', 'vblock', 'vunblock']);
   add('roles', ['sound', 'setcolor', 'roleicon', 'allroles']);
   add('staff', ['perms', 'adminlist']);
-  add('owner', ['setavatar', 'setbanner', 'setname', 'owner', 'setstats']);
+  add('owner', ['setavatar', 'setbanner', 'setname', 'owner']);
 
   /* ─── !move @عضو ← يسحبه لروم الكاتب ─── */
   RUN.move = async (msg, args) => {
@@ -181,15 +180,5 @@ module.exports = function initExtra2(a) {
   RUN.owner = async (msg) => {
     await reply(msg, 'owner', ':ic-crown: مالك السيرفر', [`<@${msg.guild.ownerId}>`]);
   };
-  const TYPES = { playing: ActivityType.Playing, watching: ActivityType.Watching, listening: ActivityType.Listening, competing: ActivityType.Competing };
-  RUN.setstats = async (msg, args) => {
-    if (!(await ownerOnly(msg))) return;
-    const st = (args[0] || '').toLowerCase();
-    if (!['online', 'idle', 'dnd', 'invisible'].includes(st)) return void (await failR(msg, `:ic-warn: **الاستخدام:** \`${DEFS.setstats.usage}\``));
-    const ty = TYPES[(args[1] || '').toLowerCase()], text = args.slice(ty ? 2 : 1).join(' ').slice(0, 100);
-    client.user.setPresence({ status: st, activities: text ? [{ name: text, type: ty ?? ActivityType.Playing }] : [] });
-    await okR(msg);
-  };
-
-  return { count: 14, purge: (gid) => { delete db[gid]; save(); } };
+  return { count: 13, purge: (gid) => { delete db[gid]; save(); } };
 };

@@ -13,7 +13,7 @@ const {
 } = require('discord.js');
 
 const V2 = MessageFlags.IsComponentsV2, EPH = MessageFlags.Ephemeral;
-const COLOR = 0xffffff;      // نفس لون لوحة !admin
+const COLOR = 0xe8642c;      // نفس لون لوحة !admin
 const PAGE = 6;              // أقسام بكل صفحة (حد ديسكورد: 40 مكوّن بالرسالة — 6 أقسام = 36 مع هامش أمان)
 const TEXT_LIMIT = 3300;     // نترك هامشاً لأن كل :ic-x: يتحول لإيموجي أطول (حد 4000 حرف)
 
@@ -92,7 +92,7 @@ const TITLE_EN = {
   vmuteall: 'Mute everyone in voice room', vunmuteall: 'Unmute (vmuteall)', vkickall: 'Kick everyone from voice room', vsummon: 'Summon role to my voice', vlock: 'Lock voice room', vunlock: 'Unlock voice room',
   rolestrip: 'Remove role from everyone', norole: 'Members without roles',
   nickreset: 'Reset nickname', nickresetall: 'Reset all nicknames', dehoist: 'Remove hoisting symbols',
-  adminlist: 'Administrators list', setavatar: 'Bot avatar (this server)', setbanner: 'Bot banner (this server)', setname: 'Bot name (this server)', owner: 'Server owner', setstats: 'Bot status',
+  adminlist: 'Administrators list', setavatar: 'Bot avatar (this server)', setbanner: 'Bot banner (this server)', setname: 'Bot name (this server)', owner: 'Server owner',
 };
 /* كلمات سطر الاستخدام بالإنجليزي (للعرض فقط) */
 const USAGE_EN = [[/آيدي الرسالة/g, 'message ID'], [/رد على رسالته/g, 'reply'], [/رد على رسالة/g, 'reply'], [/بالرد على رسالته/g, 'by replying'],

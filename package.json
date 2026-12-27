@@ -1,6 +1,6 @@
 {
   "name": "kfo-sys",
-  "version": "0.31.0",
+  "version": "0.32.0",
   "description": "Kfo sys — بوت ديسكورد (ترحيب • حماية • أوامر إدارة • لفل) بأوامر ! وأوامر سلاش",
   "main": "index.js",
   "scripts": {

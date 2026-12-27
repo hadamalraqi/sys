@@ -1222,7 +1222,7 @@ module.exports = function initCmd(ctx) {
     },
     owner: {
       icon: 'crown', name: 'أدوات الاونر', desc: 'أفتار • بنر • اسم • حالة البوت • مالك السيرفر',
-      keys: ['owner', 'setavatar', 'setbanner', 'setname', 'setstats'],
+      keys: ['owner', 'setavatar', 'setbanner', 'setname'],
     },
   };
   {
