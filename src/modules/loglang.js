@@ -39,7 +39,7 @@ const LABELS = new Map(Object.entries({
   Count: 'العدد', Punishment: 'العقوبة', Reverted: 'تم التراجع', Target: 'المستهدف', Changes: 'التغييرات', Overwrites: 'الصلاحيات', 'Given To': 'انعطت لـ', Permissions: 'الصلاحيات',
   'Permissions Added': 'صلاحيات أضيفت', 'New Role': 'رتبة جديدة', Bot: 'البوت', 'Bot Action': 'إجراء البوت', 'Adder Punishment': 'عقوبة اللي أضافه',
   'Webhook Created': 'ويب هوك جديد', 'Webhook Updated': 'تعديل ويب هوك', 'Webhook Deleted': 'حذف ويب هوك', Webhook: 'الويب هوك', Message: 'الرسالة', 'Total caught': 'إجمالي المصيدين',
-  Impersonating: 'ينتحل شخصية', Server: 'السيرفر', 'Similar To': 'يشبه المحظور', Match: 'وجه التشابه',
+  Impersonating: 'ينتحل شخصية', 'Similar To': 'يشبه المحظور', Match: 'وجه التشابه',
 }));
 /* قيم ثابتة كاملة داخل `...` */
 const VALUES = new Map(Object.entries({
@@ -67,7 +67,7 @@ const PHRASES = [
   [/A new invite link was created/g, 'تم إنشاء رابط دعوة جديد'], [/An invite link was deleted/g, 'تم حذف رابط دعوة'],
   [/\*\*(\d+)\*\* messages deleted/g, 'تم حذف **$1** رسالة'], [/\*\*(\d+)\*\* members joined within \*\*(\d+)s\*\*/g, 'دخل **$1** أعضاء خلال **$2** ثانية'],
   [/\(attached below\)/g, '(مرفقة تحت)'], [/via command/g, 'عن طريق الأمر'], [/\+(\d+) more permission changes/g, '+$1 تعديلات صلاحيات أخرى'],
-  [/Delete failed/g, 'فشل الحذف'], [/Deleted (\d+) message\(s\)/g, 'تم حذف $1 رسالة'], [/Message ID/g, 'آيدي الرسالة'], [/\[Jump\]/g, '[انتقال]'], [/Manage Messages/g, 'إدارة الرسائل'], [/Member #/g, 'العضو رقم '], [/Current count: (\d+) members/g, 'العدد الحالي: $1 عضو'],
+  [/Delete failed/g, 'فشل الحذف'], [/Deleted (\d+) message\(s\)/g, 'تم حذف $1 رسالة'], [/Message ID/g, 'آيدي الرسالة'], [/Member #/g, 'العضو رقم '], [/Current count: (\d+) members/g, 'العدد الحالي: $1 عضو'],
   [/Discord invite link/g, 'رابط دعوة ديسكورد'], [/Link in message/g, 'رابط في الرسالة'], [/Banned word:/g, 'كلمة ممنوعة:'], [/Scam \/ fake giveaway text/g, 'نص نصب أو قيف أواي مزيف'],
   [/Scam image match \(distance ([\d/]+)\)/g, 'صورة نصب مطابقة (الفرق $1)'], [/(Character|Pattern) "(.*?)" repeated (\d+) times \(max (\d+)\)/g, 'تكرار "$2" $3 مرة (الحد $4)'],
   [/(\d+) mentions in one message \(max (\d+)\)/g, '$1 منشن برسالة وحدة (الحد $2)'], [/(\d+) mentions in (\d+)s \(max (\d+)\)/g, '$1 منشن خلال $2 ثانية (الحد $3)'],

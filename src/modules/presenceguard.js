@@ -143,6 +143,7 @@ module.exports = function initPresenceGuard({ client, DATA_DIR, log, trust, slas
       if (!i.guild || !i.customId?.startsWith('pg:')) return;
       if (!trust.is(i.guild, i.user.id)) return void i.reply({ content: deny(i.guild.id), flags: MessageFlags.Ephemeral });
       const g = i.guild, c = cfg(g.id), act = i.customId.slice(3);
+      if (act === 'open') { const view = panel(g); return void await i.reply({ ...view, flags: view.flags | MessageFlags.Ephemeral }); } // من لوحة الحماية
       await i.deferUpdate();
       if (act === 'offline' || act === 'web') { c[act] = !c[act]; save(); await sweep(g, true); }
       else if (act === 'ex') {

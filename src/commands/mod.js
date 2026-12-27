@@ -14,6 +14,8 @@ const fs = require('fs');
 const path = require('path');
 const { ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, SeparatorSpacingSize, MessageFlags, ChannelSelectMenuBuilder, ChannelType } = require('discord.js');
 
+const actorctx = require('../modules/actorctx');
+
 module.exports = function initMod(a) {
   const {
     client, DATA_DIR, log, DEFS, CATS, RUN, P, Events, cfgOf, card, payload, notice, say, failR, refUser, isAdmin,
@@ -235,13 +237,23 @@ module.exports = function initMod(a) {
   timer.unref?.();
   client.once(Events.ClientReady, () => { sweep().catch(() => {}); });
 
-  // يرجع الميوت لو العضو طلع ودخل مرة ثانية قبل انتهاء المدة
-  client.on(Events.GuildMemberAdd, async (m) => {
+  /* الميوت الكتابي يبقى لين تنتهي مدته: يرجع بعد الخروج والدخول أو لو انسحبت الرتبة يدوياً */
+  const muteActive = (gid, uid) => { const r = db[gid]?.mutes?.[uid]; return !!r && (!r.until || r.until > Date.now()); };
+  async function keepMute(g, uid) {
     try {
-      const d = db[m.guild.id], r = d?.mutes?.[m.id];
-      if (r && (!r.until || r.until > Date.now()) && d.mutedRole && m.guild.roles.cache.has(d.mutedRole)) await m.roles.add(d.mutedRole, 'Re-apply mute on rejoin');
-    } catch { /* ignore */ }
-  });
+      if (!muteActive(g.id, uid)) return;
+      const m = g.members.cache.get(uid) || await g.members.fetch(uid).catch(() => null);
+      if (!m) return;
+      const role = g.roles.cache.get(db[g.id].mutedRole) || await ensureMutedRole(g);
+      if (!m.roles.cache.has(role.id)) await actorctx.system(() => m.roles.add(role, 'mute still active'));
+    } catch (e) { log('mute-keep', e.message); }
+  }
+  client.on(Events.GuildMemberAdd, (m) => { keepMute(m.guild, m.id); setTimeout(() => keepMute(m.guild, m.id), 8000).unref?.(); });
+  client.on(Events.GuildMemberUpdate, (o, n) => { if (muteActive(n.guild.id, n.id)) setTimeout(() => keepMute(n.guild, n.id), 4000).unref?.(); });
+  const keepMutes = (all) => { for (const [gid, d] of Object.entries(db)) { const g = client.guilds.cache.get(gid); if (g) for (const uid of Object.keys(d.mutes || {})) if (all || g.members.cache.has(uid)) keepMute(g, uid); } };
+  setInterval(() => keepMutes(false), 60000).unref?.();
+  client.once(Events.ClientReady, () => keepMutes(true));
+
   // الميوت الصوتي: يُطبَّق عند الدخول لروم صوتي لو كان العضو مسجّل عليه vmute
   client.on(Events.VoiceStateUpdate, async (oldS, newS) => {
     try {
@@ -572,7 +584,7 @@ module.exports = function initMod(a) {
       const ch = g.channels.cache.get(chId) || await g.channels.fetch(chId).catch(() => null);
       if (!ch?.isTextBased?.() || !ch.permissionsFor(g.members.me)?.has([P.ViewChannel, P.SendMessages])) return;
       const T = (x) => new TextDisplayBuilder().setContent(x);
-      const box = new ContainerBuilder().setAccentColor(role.color || 0xffffff)
+      const box = new ContainerBuilder().setAccentColor(role.color || 0xb03896)
         .addTextDisplayComponents(T('# :ic-rolelog: رتبة خاصة جديدة'))
         .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
         .addTextDisplayComponents(T([
@@ -583,7 +595,7 @@ module.exports = function initMod(a) {
         ].join('\n')))
         .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
         .addTextDisplayComponents(T('-# سجل انشاء الرتب الخاصة'));
-      await ch.send({ components: [box], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } });
+      await ch.send({ components: [require('../modules/loglang')(box, a.lang?.(g.id) || 'ar')], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } });
     } catch (e) { log('rlog', e.message); }
   }
   RUN.lcreate = async (msg, args) => {
