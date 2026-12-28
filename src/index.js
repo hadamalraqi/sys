@@ -48,6 +48,7 @@ let CMD = null; // نظام !cmd (ملف cmd.js) — يُحمَّل في آخر 
 let RX = null;  // رتب التفاعلات + الرياكشن التلقائي (modules/reactions.js) — يُحمَّل في آخر الملف
 let RL = null;  // الرتب المحمية (modules/rolelock.js) — تُحمَّل في آخر الملف
 let PG = null;  // حماية الأوفلاين والمتصفح (modules/presenceguard.js)
+let SSTATS = null; // إحصائيات السيرفر (modules/serverstats.js)
 let PLG = null; // توثيق العقوبات (modules/punishlog.js) — يُحمَّل في آخر الملف
 let RC = null;  // رتب الألوان (modules/colors.js) — يُحمَّل في آخر الملف
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1148,6 +1149,7 @@ client.on(Events.InteractionCreate, async (i) => {
       const eph = i.message?.flags?.has(MessageFlags.Ephemeral) || INPLACE.has(i.message?.id);
       if (v === 'automod' && !trusted) return void i.reply({ content: ':ic-noentry: لوحة الحماية التلقائية لصاحب السيرفر والموثوقين فقط.', flags: EPHEMERAL });
       if (v === 'general') return void await GS.open(i);
+      if (v === 'sstats') return void await i.reply(trusted && SSTATS ? { ...SSTATS.home(i.guild), flags: EPHEMERAL | MessageFlags.IsComponentsV2 } : { content: ':ic-noentry: إحصائيات السيرفر لصاحب السيرفر والموثوقين فقط.', flags: EPHEMERAL });
       if (v === 'plog') return void i.reply(trusted && PLG ? { ...PLG.home(i.guild, i.user.id), flags: EPHEMERAL | MessageFlags.IsComponentsV2 } : { content: ':ic-noentry: توثيق العقوبات لصاحب السيرفر والموثوقين فقط.', flags: EPHEMERAL });
       if (v === 'padm') return void i.reply(trusted && CMD?.punishAdmins ? { ...CMD.punishAdmins.home(i.guild, i.user.id), flags: EPHEMERAL | MessageFlags.IsComponentsV2 } : { content: ':ic-noentry: مسؤولو العقوبات لصاحب السيرفر والموثوقين فقط.', flags: EPHEMERAL });
       if (v === 'rolelock') return void i.reply(trusted ? { ...RL.home(i.guild, i.user.id), flags: EPHEMERAL | MessageFlags.IsComponentsV2 } : { content: ':ic-noentry: الرتب المحمية لصاحب السيرفر والموثوقين فقط.', flags: EPHEMERAL });
@@ -1891,6 +1893,7 @@ client.on(Events.ChannelUpdate, async (o, n) => {
   try {
     const g = n.guild;
     if (!g || setupBusy.has(g.id) || !on(g, 'channelEdit') || isLogCh(g, n.id) || quiet(g, 'channelEdit')) return;
+    if (o.name !== n.name && SSTATS?.botRenamed(n.id, n.name)) return; // تحديث الإحصائيات ما ينسجل باللوق
     const diffs = [];
     for (const [k, label] of [['name', 'Name'], ['topic', 'Topic'], ['nsfw', 'NSFW'], ['rateLimitPerUser', 'Slowmode'], ['bitrate', 'Bitrate'], ['userLimit', 'User Limit']]) {
       const a = o[k] || null, b = n[k] || null; // فاضي = None
@@ -3169,6 +3172,7 @@ function dashLines(g, c) {
       `${stOn(x.xr.on && x.xr.rules > 0)} **الرياكشن التلقائي** — ${x.xr.on ? `\`${x.xr.rules}\` روم` : 'معطّل'}`,
     ]; })() : []),
     ...(CMD?.punishAdmins ? (() => { const x = CMD.punishAdmins.status(g.id); return [`${stOn(x.on)} **مسؤولو العقوبات** — ${x.on ? `\`${x.groups}\` مجموعة مسؤولين` : 'معطّل'}`]; })() : []),
+    ...(SSTATS ? (() => { const x = SSTATS.status(g.id); return [`${stOn(x.on)} **إحصائيات السيرفر** — ${x.on ? `\`${x.n}\` روم` : 'معطّلة'}`]; })() : []),
     ...(PLG ? (() => { const x = PLG.status(g.id); return [`${stOn(x.on && x.chans > 0)} **أرشفة العقوبات** — ${x.on ? `\`${x.chans}\` قناة` : 'معطّل'}`]; })() : []),
     ...(RC ? (() => { const x = RC.status(c); return [`${stOn(x.on && x.colors > 0)} **رتب الألوان** — ${x.on ? `\`${x.colors}\` لون${x.pub ? '' : ' (الرسالة غير مُرسلة)'}` : 'معطّلة'}`]; })() : []),
   ];
@@ -3187,6 +3191,7 @@ const ADMIN_MENU = {
     ['xr', ':ic-sparkles: الرياكشن التلقائي', 'إيموجيات تلقائية على رسائل روم معيّن'],
     ['colors', ':ic-palette: رتب الألوان', 'قوالب جاهزة • ألوان مخصصة • صورة • قائمة اختيار'],
     ['cat_logs', ':ic-clipboard: اللوقات والإحصاءات', 'تجهيز اللوقات وإحصاءات السيرفر'],
+    ['sstats', ':ic-chart: إحصائيات السيرفر', 'رومات مخفية للإدارة تعرض أعداد السيرفر'],
     ['cmds', ':ic-keyboard: الأوامر', 'عرض وتخصيص أوامر البوت (نفس !cmd)'],
   ],
   en: [
@@ -3202,6 +3207,7 @@ const ADMIN_MENU = {
     ['xr', ':ic-sparkles: Auto React', 'Automatic emojis on a channel\'s messages'],
     ['colors', ':ic-palette: Color Roles', 'Templates • custom colors • image • picker'],
     ['cat_logs', ':ic-clipboard: Logs & Stats', 'Set up logs and server stats'],
+    ['sstats', ':ic-chart: Server Stats', 'Hidden admin channels showing server counts'],
     ['cmds', ':ic-keyboard: Commands', 'View and customize bot commands (same as !cmd)'],
   ],
 };
@@ -3276,6 +3282,7 @@ require('./modules/jaillock')({ client, DATA_DIR, log, sendLog, card, who, avata
 RX = require('./modules/reactions')({ client, log, get, save, raw: (gid) => db[gid] });
 RC = require('./modules/colors')({ client, log, raw: (gid) => db[gid], save, DATA_DIR, fetchBuf, enqueue });
 RL = require('./modules/rolelock')({ client, log, trust: TRUST, DATA_DIR, slash: SLASH, langOf: (gid) => GS.langOf(gid) }); // الرتب المحمية (!col / !mcol)
+SSTATS = require('./modules/serverstats')({ client, log, get, save, trust: TRUST, langOf: (gid) => GS.langOf(gid) });
 PLG = require('./modules/punishlog')({ client, log, trust: TRUST, DATA_DIR });   // توثيق العقوبات (!admin ← توثيق العقوبات)
 
 /* حذف بيانات سيرفر كامل (الإعدادات العامة ← حذف بيانات السيرفر • لصاحب السيرفر فقط) — بيانات البوت فقط، ما يلمس رتب/رومات ديسكورد */
