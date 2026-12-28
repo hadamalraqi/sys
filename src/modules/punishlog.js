@@ -65,8 +65,11 @@ module.exports = function initPunishLog({ client, log, trust, DATA_DIR, langOf }
     const c = (db[gid] ||= {});
     c.on ??= false; c.mode ??= 'embed'; c.tpl ??= DEFAULT_TPL; c.proof ??= false; c.ch ||= {}; c.img ||= {}; c.tpls ||= {};
     if (c.tpl !== DEFAULT_TPL) { c.tpls.all ||= { title: '', body: c.tpl }; c.tpl = DEFAULT_TPL; } // القالب القديم يصير القالب العام
+    // الرومات متعيّنة والنظام ما انطفى باليد → لازم يكون شغّال (كان يبقى «معطّل» ويسكت)
+    if (!c.on && !c.userOff && Object.values(c.ch).some(Boolean)) { c.on = true; save(); }
     return c;
   };
+  for (const gid of Object.keys(db)) cfg(gid); // ترتيب الإعدادات القديمة عند التشغيل
 
   /* ───────── أدوات ───────── */
   const trunc = (s, n) => { s = String(s ?? ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
@@ -183,26 +186,54 @@ module.exports = function initPunishLog({ client, log, trust, DATA_DIR, langOf }
   const chanFor = (c, type) => c.ch[CAT_OF[type]] || c.ch.all || null;
   const ERR = new Map();               // gid → آخر سبب فشل إرسال
   const STAMP = new Map();             // `${gid}:${uid}:${type}` → وقت آخر توثيق (لمنع التكرار)
+  /* يرجع { ch, perms } إذا أقدر أرسل بالقناة، وإلا { err } */
+  async function target(g, cid) {
+    const ch = g.channels.cache.get(cid) || await g.channels.fetch(cid).catch(() => null);
+    if (!ch?.isTextBased?.()) return { err: `القناة <#${cid}> ما موجودة أو ما أقدر أشوفها` };
+    const me = g.members.me || await g.members.fetchMe().catch(() => null);
+    const perms = me && ch.permissionsFor(me);
+    const need = ch.isThread?.() ? P.SendMessagesInThreads : P.SendMessages;
+    if (!perms?.has(P.ViewChannel) || !perms.has(need)) return { err: `ناقصني View Channel أو Send Messages بقناة <#${cid}>` };
+    return { ch, perms };
+  }
   async function onPunish(gid, uid, type, by, reason, dur) {
-    const c = db[gid];
-    if (!c?.on) return;
+    if (!db[gid]) return;
+    const c = cfg(gid);
+    if (!c.on) return;
     STAMP.set(`${gid}:${uid}:${type}`, Date.now());
     if (STAMP.size > 500) STAMP.delete(STAMP.keys().next().value);
+    const fail = (why) => { ERR.set(gid, why); log('punishlog', `${gid}: ${why}`); };
     const cid = chanFor(c, type);
-    if (!cid) return;
+    if (!cid) return void fail(`ما في قناة لعقوبة «${TYPE_NAME[type] || type}» ولا قناة موحّدة`);
     const g = client.guilds.cache.get(gid);
-    const ch = g && (g.channels.cache.get(cid) || await g.channels.fetch(cid).catch(() => null));
-    if (!ch?.isTextBased?.()) { ERR.set(gid, `القناة ${cid} ما موجودة أو ما أقدر أشوفها`); return; }
-    const me = g.members.me;
-    const perms = ch.permissionsFor(me);
-    if (!perms?.has(P.ViewChannel) || !perms.has(P.SendMessages) || (c.mode === 'embed' && !perms.has(P.EmbedLinks))) {
-      ERR.set(gid, `ناقصني صلاحية بقناة <#${cid}>`); log('punishlog', `ما أقدر أرسل بـ ${cid} (ناقص صلاحية)`); return;
-    }
+    if (!g) return;
+    const t = await target(g, cid);
+    if (t.err) return void fail(t.err);
     const user = client.users.cache.get(uid) || await client.users.fetch(uid).catch(() => null) || { id: uid, username: uid };
-    const buf = perms.has(P.AttachFiles) ? await makeImage(g, c, type, uid, user, dur) : null;
-    const msg = build(c, { type, user, by, reason, dur, gid, hasImg: !!buf });
-    if (buf) attach(msg, buf);
-    await ch.send(msg).then(() => ERR.delete(gid)).catch((e) => { ERR.set(gid, `فشل الإرسال: ${oneLine(e.message, 150)}`); log('punishlog-send', e.message); });
+    const buf = t.perms.has(P.AttachFiles) ? await makeImage(g, c, type, uid, user, dur) : null;
+    // بدون Embed Links نرسلها رسالة عادية بدل ما تضيع
+    const view = c.mode === 'embed' && !t.perms.has(P.EmbedLinks) ? { ...c, mode: 'text' } : c;
+    const make = (img) => { const m = build(view, { type, user, by, reason, dur, gid, hasImg: !!img }); if (img) attach(m, img); return m; };
+    try {
+      await t.ch.send(make(buf)).catch((e) => { if (!buf) throw e; log('punishlog-img-send', e.message); return t.ch.send(make(null)); });
+      ERR.delete(gid);
+    } catch (e) { fail(`فشل الإرسال بقناة <#${cid}>: ${oneLine(e.message, 150)}`); }
+  }
+  /* زر «اختبار الإرسال»: رسالة تجربة حقيقية لكل قناة محددة */
+  async function testSend(g, c) {
+    const ids = [...new Set(Object.values(c.ch).filter(Boolean))];
+    if (!ids.length) return ':ic-warn: حدد قناة أول.';
+    const out = [];
+    for (const cid of ids) {
+      const t = await target(g, cid);
+      if (t.err) { out.push(`:ic-cross: ${t.err}`); continue; }
+      try {
+        await t.ch.send({ content: ':ic-check: رسالة اختبار — أرشفة العقوبات توصل لهذي القناة.', allowedMentions: NOPING });
+        out.push(`:ic-check: <#${cid}>${c.mode === 'embed' && !t.perms.has(P.EmbedLinks) ? ' (ناقص Embed Links — راح ترسل كنص)' : ''}`);
+      } catch (e) { out.push(`:ic-cross: <#${cid}>: ${oneLine(e.message, 120)}`); }
+    }
+    if (!c.on) out.push(':ic-warn: النظام معطّل — اضغط «تفعيل» حتى توثّق العقوبات.');
+    return out.join('\n');
   }
   client.on('punishLogged', (...a) => { onPunish(...a).catch((e) => log('punishlog', e.stack || e.message)); });
 
@@ -284,6 +315,7 @@ module.exports = function initPunishLog({ client, log, trust, DATA_DIR, langOf }
       row(
         btn(`pl:tpls:${uid}`, ':ic-pencil: تخصيص الرسائل', ButtonStyle.Primary),
         btn(`pl:prev:${uid}`, ':ic-eye: معاينة'),
+        btn(`pl:test:${uid}`, ':ic-flask: اختبار الإرسال', ButtonStyle.Success),
         btn(`pl:rst:${uid}`, ':ic-refresh: تصفير كل الرسائل', ButtonStyle.Secondary, !Object.keys(c.tpls).length),
         btn(`pl:close:${uid}`, ':ic-cross: إغلاق'),
       ),
@@ -354,7 +386,8 @@ module.exports = function initPunishLog({ client, log, trust, DATA_DIR, langOf }
         else await i.reply({ content: ':ic-check: تم الحفظ.', flags: EPH });
         return void await i.followUp(sampleMsg(g, c, i.user, arg));
       }
-      if (act === 'tg') { c.on = !c.on; save(); return void upd(home(g, uid)); }
+      if (act === 'tg') { c.on = !c.on; c.userOff = !c.on; save(); return void upd(home(g, uid)); }
+      if (act === 'test') { await i.deferUpdate(); const r = await testSend(g, c); return void await i.editReply(home(g, uid, r)); }
       if (act === 'md') { c.mode = c.mode === 'embed' ? 'text' : 'embed'; save(); return void upd(home(g, uid)); }
       if (act === 'pf') { c.proof = !c.proof; if (!c.proof) for (const k of RECENT.keys()) if (k.startsWith(`${g.id}:`)) RECENT.delete(k); save(); return void upd(home(g, uid)); }
       if (act === 'home') return void upd(home(g, uid));
@@ -367,8 +400,8 @@ module.exports = function initPunishLog({ client, log, trust, DATA_DIR, langOf }
         const ch = i.channels?.first?.() || g.channels.cache.get(i.values[0]);
         const p = ch?.permissionsFor?.(g.members.me);
         if (!ch || !p?.has(P.ViewChannel) || !p.has(P.SendMessages)) return void upd(chanView(g, uid, arg, ':ic-warn: ما أقدر أكتب بهذي القناة — عطني View + Send Messages (+ Embed Links للإمبد).'));
-        c.ch[arg] = ch.id; save();
-        return void upd(chanView(g, uid, arg, ':ic-check: تم الحفظ.'));
+        c.ch[arg] = ch.id; c.on = true; c.userOff = false; ERR.delete(g.id); save();
+        return void upd(chanView(g, uid, arg, ':ic-check: تم الحفظ، والأرشفة مفعّلة.'));
       }
       if (act === 'clr') { if (!CATS[arg]) return; delete c.ch[arg]; save(); return void upd(chanView(g, uid, arg, ':ic-trash: تمت إزالة القناة.')); }
       if (act === 'tpls') return void upd(tplView(g, uid));

@@ -244,12 +244,14 @@ module.exports = function initHelp(h) {
       if (act === 'p') {                                  // فتح لوحة (مخفية) — نعيد فحص الصلاحية هنا ولا نكتفي بإخفاء الزر
         const allowed = quickPanels(m).some(([k]) => k === arg);
         if (!allowed || !panels[arg]) return void (await i.reply({ content: s.noAccess, flags: EPH }));
+        await i.deferReply({ flags: EPH });
         const p = await panels[arg](i.guild, i.user);
-        return void (await i.reply({ ...p, flags: (p.flags || 0) | V2 | EPH }));
+        return void (await i.editReply({ ...p, flags: (p.flags || 0) | V2 }));
       }
     } catch (e) {
       log('help-ui', e.stack || e.message);
       if (!i.replied && !i.deferred) i.reply({ content: s.error, flags: EPH }).catch(() => {});
+      else if (i.deferred) i.editReply({ content: s.error }).catch(() => {});
     }
   });
 

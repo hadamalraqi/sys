@@ -674,7 +674,7 @@ module.exports = function initMod(a) {
     const sent = await msg.reply(greetPanel(g)).catch(() => msg.channel.send(greetPanel(g)).catch(() => null));
     if (!sent) return;
     const col = sent.createMessageComponentCollector({ time: 5 * 60 * 1000 });
-    col.on('end', () => sent.edit({ components: [] }).catch(() => {}));
+    col.on('end', () => sent.edit(payload(card({ color: COLOR.off, title: ':ic-wave: ترحيب المنشن', head: ':ic-hourglass: انتهت اللوحة — اكتب `!greet` من جديد.' }))).catch(() => {}));
     col.on('collect', async (i) => {
       try {
         if (i.user.id !== msg.author.id) return void (await i.reply({ content: ':ic-cross: هذي اللوحة لمن كتب الأمر فقط.', flags: 64 }));

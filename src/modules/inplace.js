@@ -30,6 +30,10 @@ function count(c) {
   return n;
 }
 
+function hasHome(list) {
+  return (list || []).some((c) => (c.customId || c.custom_id || c.data?.custom_id) === HOME_ID || hasHome(c.components));
+}
+
 /* لوحة V1 (content + embeds + components) ← حاوية V2 */
 function fromV1(p) {
   const box = new ContainerBuilder();
@@ -98,6 +102,8 @@ module.exports = function initInplace(client) {
       let ent = live.get(i.message.id);
       // بعد إعادة تشغيل البوت: أي لوحة رئيسية قديمة (غير مخفية) تنضم تلقائياً أول ما أحد يضغط عليها
       if (!ent && roots[i.customId] && !i.message.flags?.has(EPH) && i.message.flags?.has(V2)) { track(i.message.id, roots[i.customId]); ent = live.get(i.message.id); }
+      // لوحة فرعية (فيها زر «اللوحة الرئيسية») ضاع تتبّعها بعد إعادة التشغيل → نرجّعها، وإلا أزرارها تفشل
+      if (!ent && roots['w:amenu'] && !i.message.flags?.has(EPH) && hasHome(i.message.components)) { track(i.message.id, roots['w:amenu']); ent = live.get(i.message.id); }
       if (!ent) return;
 
       const noBack = i.customId === HOME_ID;

@@ -1130,7 +1130,8 @@ client.on(Events.InteractionCreate, async (i) => {
     const c = get(i.guild.id);
     if (i.customId === 'w:home') { // رجوع للوحة الرئيسية بنفس الرسالة
       const ent = INPLACE.get(i.message?.id);
-      return void (await i.update(ent ? await ent.home(i.guild, i.user) : adminPanel(i.guild)));
+      await i.deferUpdate(); // رسم المعاينة ممكن ياخذ أكثر من مهلة 3 ثواني
+      return void (await i.editReply(ent ? await ent.home(i.guild, i.user) : adminPanel(i.guild)));
     }
     const [, kind, a, b2] = i.customId.split(':');
     const redraw = async (view = 'main') => {
@@ -1158,7 +1159,7 @@ client.on(Events.InteractionCreate, async (i) => {
       if (v === 'prot') return void i.reply(trusted && PROT ? { ...PROT.home(i.guild), flags: EPHEMERAL | MessageFlags.IsComponentsV2 } : { content: ':ic-noentry: حماية السيرفر لصاحب السيرفر والموثوقين فقط.', flags: EPHEMERAL });
       if (CATS[v]) return void i.reply({ ...catPanel(v, '', i.guild), flags: EPHEMERAL | MessageFlags.IsComponentsV2 });
       if (v === 'rr' || v === 'xr') return void i.reply({ ...RX.home(v, i.guild, c), flags: EPHEMERAL | MessageFlags.IsComponentsV2 });
-      if (v === 'colors') return void i.reply({ ...(await RC.home(i.guild, c)), flags: EPHEMERAL | MessageFlags.IsComponentsV2 });
+      if (v === 'colors') { await i.deferReply({ flags: EPHEMERAL }); return void (await i.editReply({ ...(await RC.home(i.guild, c)), flags: MessageFlags.IsComponentsV2 })); }
       if (v === 'level' || v === 'ar') { lvCfg(c); const p0 = EXTRA_PANELS[v](c); return void i.reply({ ...p0, flags: (p0.flags || 0) | EPHEMERAL }); }
       if (eph && (v === 'toggle' || v === 'showname')) {
         if (v === 'toggle') c.enabled = !c.enabled; else c.showName = !c.showName; save();
