@@ -35,7 +35,7 @@ module.exports = function initPunishLog({ client, log, trust, DATA_DIR, langOf }
   };
   const CAT_COLOR = { ban: 0x3a3a3a, kick: 0x999999, warn: 0x999999, mute: 0xffffff, prison: 0x999999, down: 0xffffff };
   const DEFAULT_TPL = '🔖 **{type}**\n👤 {member}\n🛡️ بواسطة {admin}\n⏱️ {time}\n📝 {reason}';
-  const VARS = ['{type}', '{member}', '{admin}', '{time}', '{reason}'];
+  const VARS = ['{type}', '{member}', '{admin}', '{time}', '{reason}', '{id}', '{username}', '{adminname}', '{server}', '{date}'];
   const TPL_MAX = 1000;
 
   /* ───────── الصور (اختيارية لكل نوع) ───────── */
@@ -63,7 +63,8 @@ module.exports = function initPunishLog({ client, log, trust, DATA_DIR, langOf }
   };
   const cfg = (gid) => {
     const c = (db[gid] ||= {});
-    c.on ??= false; c.mode ??= 'embed'; c.tpl ??= DEFAULT_TPL; c.proof ??= false; c.ch ||= {}; c.img ||= {};
+    c.on ??= false; c.mode ??= 'embed'; c.tpl ??= DEFAULT_TPL; c.proof ??= false; c.ch ||= {}; c.img ||= {}; c.tpls ||= {};
+    if (c.tpl !== DEFAULT_TPL) { c.tpls.all ||= { title: '', body: c.tpl }; c.tpl = DEFAULT_TPL; } // القالب القديم يصير القالب العام
     return c;
   };
 
@@ -114,7 +115,7 @@ module.exports = function initPunishLog({ client, log, trust, DATA_DIR, langOf }
   const proofLines = (gid, uid) => (RECENT.get(`${gid}:${uid}`) || []).slice(-KEEP).reverse().map((e) => `> #${e.c} • ${e.x}`);
 
   /* ───────── بناء الرسالة ───────── */
-  const fill = (tpl, v) => String(tpl).replace(/\{(type|member|admin|time|reason)\}/g, (_, k) => v[k]);
+  const fill = (tpl, v) => String(tpl).replace(/\{(type|member|admin|time|reason|id|username|adminname|server|date)\}/g, (_, k) => v[k]);
   function build(c, { type, user, by, reason, dur, gid, hasImg }) {
     const cat = CAT_OF[type] || 'warn', en = isEn(gid);
     const v = {
@@ -123,12 +124,27 @@ module.exports = function initPunishLog({ client, log, trust, DATA_DIR, langOf }
       admin: `<@${by}>`,
       time: human(dur, en),
       reason: oneLine(reason, 300) || (en ? 'No reason' : 'بدون سبب'),
+      id: user.id,
+      username: oneLine(user.username || user.id, 40),
+      adminname: oneLine(client.users?.cache.get(by)?.username || by, 40),
+      server: client.guilds?.cache.get(gid)?.name || '',
+      date: `<t:${Math.floor(Date.now() / 1000)}:f>`,
     };
+    const custom = c.tpls?.[cat] || c.tpls?.all || null;
     const proof = c.proof && gid && !hasImg ? proofLines(gid, user.id) : [];
     if (c.mode === 'text') {
-      let body = fill(c.tpl && c.tpl !== DEFAULT_TPL ? c.tpl : (en ? DEFAULT_TPL.replace('بواسطة', 'By') : DEFAULT_TPL), v);
+      let body = fill(custom?.body || (en ? DEFAULT_TPL.replace('بواسطة', 'By') : DEFAULT_TPL), v);
+      if (custom?.title) body = `**${fill(custom.title, v)}**\n${body}`;
       if (proof.length) body += `\n**${en ? `Member's last ${proof.length} messages` : `آخر ${proof.length} رسائل للعضو`}:**\n${proof.join('\n')}`;
       return { content: trunc(body, 1990), allowedMentions: NOPING };
+    }
+    if (custom) {
+      const x = new EmbedBuilder().setColor(CAT_COLOR[cat] || ACCENT)
+        .setTitle(trunc(fill(custom.title || `${CATS[cat]?.[0] || '📌'} {type}`, v), 256))
+        .setDescription(trunc(fill(custom.body, v), 4000)).setFooter({ text: `ID: ${user.id}` }).setTimestamp();
+      try { const a = user.displayAvatarURL?.({ extension: 'png', size: 128 }); if (a) x.setThumbnail(a); } catch { /* */ }
+      if (proof.length) x.addFields({ name: en ? `Last ${proof.length} messages` : `آخر ${proof.length} رسائل`, value: trunc(proof.join('\n'), 1020) });
+      return { embeds: [x], allowedMentions: NOPING };
     }
     const e = new EmbedBuilder().setColor(CAT_COLOR[cat] || ACCENT).setTitle(`${CATS[cat]?.[0] || '📌'} ${v.type}`)
       .setDescription(`${v.member}\n\n> ${v.reason}`)
@@ -165,6 +181,7 @@ module.exports = function initPunishLog({ client, log, trust, DATA_DIR, langOf }
 
   /* ───────── الإرسال ───────── */
   const chanFor = (c, type) => c.ch[CAT_OF[type]] || c.ch.all || null;
+  const ERR = new Map();               // gid → آخر سبب فشل إرسال
   const STAMP = new Map();             // `${gid}:${uid}:${type}` → وقت آخر توثيق (لمنع التكرار)
   async function onPunish(gid, uid, type, by, reason, dur) {
     const c = db[gid];
@@ -175,17 +192,17 @@ module.exports = function initPunishLog({ client, log, trust, DATA_DIR, langOf }
     if (!cid) return;
     const g = client.guilds.cache.get(gid);
     const ch = g && (g.channels.cache.get(cid) || await g.channels.fetch(cid).catch(() => null));
-    if (!ch?.isTextBased?.()) return;
+    if (!ch?.isTextBased?.()) { ERR.set(gid, `القناة ${cid} ما موجودة أو ما أقدر أشوفها`); return; }
     const me = g.members.me;
     const perms = ch.permissionsFor(me);
     if (!perms?.has(P.ViewChannel) || !perms.has(P.SendMessages) || (c.mode === 'embed' && !perms.has(P.EmbedLinks))) {
-      log('punishlog', `ما أقدر أرسل بـ ${cid} (ناقص صلاحية)`); return;
+      ERR.set(gid, `ناقصني صلاحية بقناة <#${cid}>`); log('punishlog', `ما أقدر أرسل بـ ${cid} (ناقص صلاحية)`); return;
     }
     const user = client.users.cache.get(uid) || await client.users.fetch(uid).catch(() => null) || { id: uid, username: uid };
     const buf = perms.has(P.AttachFiles) ? await makeImage(g, c, type, uid, user, dur) : null;
     const msg = build(c, { type, user, by, reason, dur, gid, hasImg: !!buf });
     if (buf) attach(msg, buf);
-    await ch.send(msg).catch((e) => log('punishlog-send', e.message));
+    await ch.send(msg).then(() => ERR.delete(gid)).catch((e) => { ERR.set(gid, `فشل الإرسال: ${oneLine(e.message, 150)}`); log('punishlog-send', e.message); });
   }
   client.on('punishLogged', (...a) => { onPunish(...a).catch((e) => log('punishlog', e.stack || e.message)); });
 
@@ -199,12 +216,24 @@ module.exports = function initPunishLog({ client, log, trust, DATA_DIR, langOf }
     const logs = await g.fetchAuditLogs({ type: AuditLogEvent.MemberUpdate, limit: 8 }).catch(() => null);
     const e = logs?.entries.find((x) => x.target?.id === uid && Date.now() - x.createdTimestamp < 15000
       && x.changes?.some((ch) => ch.key === AUDIT_KEY[type] && ch.new));
-    if (!e?.executor || e.executor.id === client.user.id || e.executor.bot && e.executor.id === uid) return;
+    if (!e?.executor || e.executor.bot && e.executor.id === uid) return;
+    if (e.executor.id === client.user.id) await new Promise((r) => setTimeout(r, 2500)); // نعطي أمر البوت وقت يوثّق
     let dur = 0;
     if (type === 'timeout') { const t = e.changes.find((ch) => ch.key === AUDIT_KEY.timeout)?.new; dur = Math.max(0, new Date(t).getTime() - Date.now()); }
     if (Date.now() - (STAMP.get(`${g.id}:${uid}:${type}`) || 0) < 15000) return;
     await onPunish(g.id, uid, type, e.executor.id, e.reason || 'بدون سبب', dur);
   }
+  client.on(Events.GuildAuditLogEntryCreate, async (entry, g) => {
+    try {
+      const type = entry.action === AuditLogEvent.MemberBanAdd ? 'ban' : entry.action === AuditLogEvent.MemberKick ? 'kick' : null;
+      const uid = entry.targetId;
+      if (!type || !uid || !db[g.id]?.on) return;
+      await new Promise((r) => setTimeout(r, 4000)); // أوامر البوت توثّق نفسها خلال هالوقت
+      const same = type === 'ban' ? ['ban', 'tempban', 'softban'] : ['kick'];
+      if (same.some((t) => Date.now() - (STAMP.get(`${g.id}:${uid}:${t}`) || 0) < 20000)) return;
+      await onPunish(g.id, uid, type, entry.executorId, entry.reason || 'بدون سبب', 0);
+    } catch (e) { log('punishlog-audit', e.message); }
+  });
   client.on(Events.VoiceStateUpdate, (o, n) => {
     try {
       if (!n.guild || !db[n.guild.id]?.on || n.member?.user?.bot) return;
@@ -234,12 +263,14 @@ module.exports = function initPunishLog({ client, log, trust, DATA_DIR, langOf }
       note ? `${note}\n` : null,
       `:ic-toggle: **الحالة:** ${c.on ? ':ic-check: مفعّل' : ':ic-noentry: معطّل'}`,
       `:ic-receipt: **الشكل:** ${c.mode === 'embed' ? 'إمبد' : 'رسالة عادية'}`,
+      `:ic-pencil: **رسائل مخصصة:** ${Object.keys(c.tpls).map((k) => CATS[k]?.[0]).join(' ') || 'ماكو (الافتراضي)'}`,
       `:ic-chat: **آخر 5 رسائل للعضو (نص):** ${c.proof ? ':ic-check: مفعّل' : ':ic-noentry: معطّل'}`,
       `:ic-timeline: **الصور:** ${IMG ? (Object.keys(IMGS).filter((k) => c.img[k]).map((k) => IMGS[k][0]).join(' ') || ':ic-noentry: معطّلة') : ':ic-warn: غير متاحة (canvas)'}`,
       '',
       ...Object.keys(CATS).map((k) => `${CATS[k][0]} **${CATS[k][1].split(' (')[0]}:** ${chanState(g, c.ch[k])}`),
     ];
-    if (c.mode === 'text') lines.push('', '**القالب:**', '```', trunc(c.tpl, 500), '```');
+    if (ERR.has(g.id)) lines.push('', `:ic-warn: **آخر خطأ:** ${ERR.get(g.id)}`);
+    if (!g.members.me?.permissions.has(P.ViewAuditLog)) lines.push('', ':ic-warn: أحتاج صلاحية View Audit Log حتى أوثّق العقوبات اليدوية.');
     if (c.on && !Object.values(c.ch).some(Boolean)) lines.push('', ':ic-warn: ما حددت أي قناة — ما راح يُرسل شي.');
     const rows = [
       row(
@@ -251,16 +282,35 @@ module.exports = function initPunishLog({ client, log, trust, DATA_DIR, langOf }
       row(new StringSelectMenuBuilder().setCustomId(`pl:pick:${uid}`).setPlaceholder('اختر نوع العقوبة لتحديد قناتها...')
         .addOptions(Object.entries(CATS).map(([value, [e, label]]) => ({ value, label: `${e} ${trunc(label, 90)}`, description: c.ch[value] ? 'محدّدة' : 'غير محدّدة' })))),
       row(
-        btn(`pl:edit:${uid}`, ':ic-pencil: تعديل القالب', ButtonStyle.Secondary, c.mode !== 'text'),
+        btn(`pl:tpls:${uid}`, ':ic-pencil: تخصيص الرسائل', ButtonStyle.Primary),
         btn(`pl:prev:${uid}`, ':ic-eye: معاينة'),
-        btn(`pl:rst:${uid}`, ':ic-refresh: القالب الافتراضي', ButtonStyle.Secondary, c.mode !== 'text'),
+        btn(`pl:rst:${uid}`, ':ic-refresh: تصفير كل الرسائل', ButtonStyle.Secondary, !Object.keys(c.tpls).length),
         btn(`pl:close:${uid}`, ':ic-cross: إغلاق'),
       ),
     ];
     return pay(card({
       title: ':ic-archive: أرشفة العقوبات', lines, rows,
-      foot: c.mode === 'text' ? `المتغيرات: ${VARS.join(' ')}` : 'الإمبد جاهز التنسيق — «رسالة عادية» تسمح بتعديل القالب. بدون صور لتوفير المساحة.',
+      foot: `المتغيرات: ${VARS.join(' ')}`,
     }));
+  }
+  function tplView(g, uid, note) {
+    const c = cfg(g.id);
+    const label = (k) => (k === 'all' ? 'القالب العام (لكل الأنواع)' : CATS[k][1]);
+    const opts = (keys) => keys.map((k) => ({ value: k, label: `${CATS[k][0]} ${label(k)}` }));
+    const rows = [row(new StringSelectMenuBuilder().setCustomId(`pl:tplpick:${uid}`).setPlaceholder('اختر الرسالة اللي تعدلها...').addOptions(opts(Object.keys(CATS))))];
+    const done = Object.keys(c.tpls).filter((k) => CATS[k]);
+    if (done.length) rows.push(row(new StringSelectMenuBuilder().setCustomId(`pl:tplrst:${uid}`).setPlaceholder('إرجاع رسالة للافتراضي...').addOptions(opts(done))));
+    rows.push(row(btn(`pl:home:${uid}`, ':ic-right: رجوع')));
+    return pay(card({
+      title: ':ic-pencil: تخصيص الرسائل', rows,
+      lines: [note ? `${note}\n` : null, ...Object.keys(CATS).map((k) => `${CATS[k][0]} **${label(k)}:** ${c.tpls[k] ? ':ic-check: مخصصة' : 'افتراضية'}`), '', '-# تشتغل بالإمبد وبالرسالة العادية. رسالة النوع أولاً، وإذا ماكو فالقالب العام.'],
+      foot: `المتغيرات: ${VARS.join(' ')}`,
+    }));
+  }
+  function sampleMsg(g, c, user, key) {
+    const type = key === 'all' ? 'ban' : key === 'mute' ? 'timeout' : key;
+    const m = build(c, { type, user, by: user.id, reason: 'سبب تجريبي', dur: 0, gid: g.id, hasImg: false });
+    return { ...m, flags: EPH };
   }
   function imgView(g, uid, note) {
     const c = cfg(g.id);
@@ -296,11 +346,13 @@ module.exports = function initPunishLog({ client, log, trust, DATA_DIR, langOf }
       const upd = (p) => i.update(p);
 
       if (i.isModalSubmit()) {
-        if (act !== 'modal') return;
-        const t = i.fields.getTextInputValue('tpl').trim();
-        if (!t) return void i.reply({ content: ':ic-cross: القالب فارغ.', flags: EPH });
-        c.tpl = t.slice(0, TPL_MAX); save();
-        return void (i.isFromMessage?.() ? upd(home(g, uid, ':ic-check: تم حفظ القالب.')) : i.reply({ content: ':ic-check: تم حفظ القالب.', flags: EPH }));
+        if (act !== 'modal' || !CATS[arg]) return;
+        const body = i.fields.getTextInputValue('tpl').trim(), title = i.fields.getTextInputValue('title').trim();
+        if (!body) return void i.reply({ content: ':ic-cross: الرسالة فارغة.', flags: EPH });
+        c.tpls[arg] = { title: title.slice(0, 200), body: body.slice(0, TPL_MAX) }; save();
+        if (i.isFromMessage?.()) await upd(tplView(g, uid, ':ic-check: تم الحفظ، وهذي المعاينة.'));
+        else await i.reply({ content: ':ic-check: تم الحفظ.', flags: EPH });
+        return void await i.followUp(sampleMsg(g, c, i.user, arg));
       }
       if (act === 'tg') { c.on = !c.on; save(); return void upd(home(g, uid)); }
       if (act === 'md') { c.mode = c.mode === 'embed' ? 'text' : 'embed'; save(); return void upd(home(g, uid)); }
@@ -319,21 +371,27 @@ module.exports = function initPunishLog({ client, log, trust, DATA_DIR, langOf }
         return void upd(chanView(g, uid, arg, ':ic-check: تم الحفظ.'));
       }
       if (act === 'clr') { if (!CATS[arg]) return; delete c.ch[arg]; save(); return void upd(chanView(g, uid, arg, ':ic-trash: تمت إزالة القناة.')); }
-      if (act === 'edit') {
-        return void i.showModal(new ModalBuilder().setCustomId(`pl:modal:${uid}`).setTitle('قالب رسالة التوثيق').addComponents(
-          row(new TextInputBuilder().setCustomId('tpl').setLabel('المتغيرات: {type} {member} {admin} {time} {reason}')
-            .setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(TPL_MAX).setValue(trunc(c.tpl, TPL_MAX))),
+      if (act === 'tpls') return void upd(tplView(g, uid));
+      if (act === 'tplrst') { delete c.tpls[i.values[0]]; save(); return void upd(tplView(g, uid, ':ic-refresh: رجعت للافتراضي.')); }
+      if (act === 'tplpick') {
+        const k = i.values[0]; if (!CATS[k]) return;
+        const cur = c.tpls[k] || c.tpls.all || { title: '', body: DEFAULT_TPL };
+        const title = new TextInputBuilder().setCustomId('title').setLabel('العنوان (اختياري)').setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(200);
+        if (cur.title) title.setValue(cur.title);
+        return void await i.showModal(new ModalBuilder().setCustomId(`pl:modal:${uid}:${k}`).setTitle('تخصيص رسالة العقوبة').addComponents(
+          row(title),
+          row(new TextInputBuilder().setCustomId('tpl').setLabel('نص الرسالة').setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(TPL_MAX).setValue(trunc(cur.body, TPL_MAX))),
         ));
       }
-      if (act === 'rst') { c.tpl = DEFAULT_TPL; save(); return void upd(home(g, uid, ':ic-refresh: رجع القالب الافتراضي.')); }
+      if (act === 'rst') { c.tpls = {}; save(); return void upd(home(g, uid, ':ic-refresh: رجعت كل الرسائل للافتراضي.')); }
       if (act === 'prev') {
-        await i.deferReply({ flags: EPH });
+        await i.deferUpdate();
         const now = Date.now();
         const sample = [{ c: 'chat', x: 'رسالة تجريبية رقم 1', t: now - 120000 }, { c: 'chat', x: 'رسالة تجريبية رقم 2', t: now - 60000 }, { c: 'general', x: 'رسالة تجريبية رقم 3', t: now - 5000 }];
         const buf = c.img.ban && IMG ? await makeImage(g, c, 'ban', i.user.id, i.user, 0, sample) : null;
         const m = build(c, { type: 'ban', user: i.user, by: i.user.id, reason: 'سبب تجريبي', dur: 0, gid: g.id, hasImg: !!buf });
         if (buf) attach(m, buf);
-        return void i.editReply(m);
+        return void await i.followUp({ ...m, flags: EPH });
       }
     } catch (e) { log('punishlog-ui', e.stack || e.message); try { if (!i.replied && !i.deferred) await i.reply({ content: ':ic-cross: صار خطأ.', flags: EPH }); } catch { /* */ } }
   });
