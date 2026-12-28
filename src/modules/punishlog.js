@@ -16,7 +16,7 @@ const {
   PermissionFlagsBits: P, ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, SeparatorSpacingSize,
 } = require('discord.js');
 
-module.exports = function initPunishLog({ client, log, trust, DATA_DIR, langOf }) {
+module.exports = function initPunishLog({ client, log, trust, DATA_DIR, langOf = () => 'ar' }) {
   const FILE = path.join(DATA_DIR, 'punishlog.json');
   const EPH = MessageFlags.Ephemeral, V2 = MessageFlags.IsComponentsV2;
   const NOPING = { parse: [], repliedUser: false };

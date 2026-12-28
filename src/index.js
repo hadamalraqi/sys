@@ -3284,7 +3284,7 @@ RX = require('./modules/reactions')({ client, log, get, save, raw: (gid) => db[g
 RC = require('./modules/colors')({ client, log, raw: (gid) => db[gid], save, DATA_DIR, fetchBuf, enqueue });
 RL = require('./modules/rolelock')({ client, log, trust: TRUST, DATA_DIR, slash: SLASH, langOf: (gid) => GS.langOf(gid) }); // الرتب المحمية (!col / !mcol)
 SSTATS = require('./modules/serverstats')({ client, log, get, save, trust: TRUST, langOf: (gid) => GS.langOf(gid) });
-PLG = require('./modules/punishlog')({ client, log, trust: TRUST, DATA_DIR });   // توثيق العقوبات (!admin ← توثيق العقوبات)
+PLG = require('./modules/punishlog')({ client, log, trust: TRUST, DATA_DIR, langOf: (gid) => GS.langOf(gid) });   // توثيق العقوبات (!admin ← توثيق العقوبات)
 
 /* حذف بيانات سيرفر كامل (الإعدادات العامة ← حذف بيانات السيرفر • لصاحب السيرفر فقط) — بيانات البوت فقط، ما يلمس رتب/رومات ديسكورد */
 async function purgeGuild(gid) {
